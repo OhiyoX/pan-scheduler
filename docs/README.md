@@ -6,7 +6,7 @@ Some existing reference pages (HTTP routes, MCP tools, adapter contract, WebDAV,
 
 ## Wiki
 
-A task-oriented mirror of these guides is published at the [GitHub Wiki](https://github.com/OhiyoX/pan-scheduler/wiki) (Home, Architecture, Deployment, Operations, Security, MCP and OAuth, WebDAV, Testing). Use the repository docs as the source of truth for code-level details; the wiki gives quick navigation and summaries.
+A task-oriented mirror of these guides is published at the [GitHub Wiki](https://github.com/OhiyoX/pan-scheduler/wiki) (Home, Architecture, Deployment, Operations, Security, MCP and OAuth, WebDAV, Testing, Search and directories). Use the repository docs as the source of truth for code-level details; the wiki gives quick navigation and summaries.
 
 ## Getting started
 
@@ -22,6 +22,7 @@ A task-oriented mirror of these guides is published at the [GitHub Wiki](https:/
 
 | Document | What it covers |
 | --- | --- |
+| [SEARCH_AND_DIRECTORIES.md](SEARCH_AND_DIRECTORIES.md) | Search index and query log, sweep keyword plan, known-directory suggestions, directory picker cache, ranking rules and limits. |
 | [api-http.md](api-http.md) | HTML routes, JSON API, authentication, CSRF, OAuth endpoints, uploads, cache headers and error conventions. |
 | [api-mcp.md](api-mcp.md) | All 71 MCP tools, authorization layers (scope, tool policy, time windows, account isolation), confirmation rules and audit semantics. |
 | [api-adapter.md](api-adapter.md) | Adapter `/v1/*` HTTP contract, capability manifests, endpoints, error envelope and known limits. |

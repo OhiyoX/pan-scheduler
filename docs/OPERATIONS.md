@@ -36,7 +36,8 @@ The app is designed to keep working from database state after a crash or restart
 | Wake batch delivery | Saved/downloaded items are batched and delivered to targets; delivery result is recorded | Check `/wake` recent deliveries for HTTP status and error |
 | Audit retention | Hourly maintenance prunes rows older than `AUDIT_RETENTION_DAYS` (default 90) after writing an `audit.prune` anchor | Verify chain from `/audit` or CLI |
 | Expired/revoked tokens and sessions | Hourly cleanup deletes rows past expiry and old revoked rows after a 30-day grace period; unused auth codes expire | Review `/sessions`, `/oauth`, `/tokens` |
-| Search index | The search index sweeper runs a bounded set of queries (default every 6 h, `INDEX_SWEEP_HOURS`) | Run a search sweep from `/search` if needed; it is not a full crawl |
+| Search index | The sweeper runs up to 24 keywords derived from subscription names and `target_dir` leaves (default every 6 h, `INDEX_SWEEP_HOURS`) on the first healthy account with `own.search` (Baidu); generic and one-character keywords are skipped; it is not a full crawl | Run a search sweep from `/search` or MCP `sweep_search_index`; inspect coverage and truncation in `/search?tab=index` |
+| Directory picker / suggestions | Picker listings are cached per `(provider, account, path)` for 10 minutes and refresh in the background; save-directory suggestions come from the local known-directory index without calling the provider | Use `浏览网盘目录` to refresh; submit re-checks the parent with `refresh=1`; see [SEARCH_AND_DIRECTORIES.md](SEARCH_AND_DIRECTORIES.md) |
 | Upload spool / WebDAV staging | Startup sweeps stale upload files and WebDAV staging older than 24 h; WebDAV download staging also has a 1 h timer | Check free space under `/data/tmp` and `/downloads/.webdav` |
 
 Notifications are best-effort JSON POSTs to `NOTIFY_WEBHOOK_URL` with a 5-second timeout; failures are logged as warnings. Event kinds include `download_failed`, `relay_failed`, `disk_low`, `account_auth_error`, `relay_cleanup_failed` and `relay_cleanup_skipped`. Payloads are redacted but can still contain account names, paths or item ids — send them only to an endpoint you control.
@@ -85,6 +86,16 @@ Then open `/providers` (or use the provider check action) to refresh the manifes
 - `CAPABILITY_UNSUPPORTED`: the selected account/provider does not declare a capability the chosen mode needs; change transfer mode or provider.
 - Nothing new saved: confirm items were actually added to the share, check include/exclude filters with a preview, and remember known items are deduplicated by provider key.
 - Placement suggestions are advisory only; the machine proposes, and a human or agent must apply them. They do not move files on their own unless an explicit apply action is taken.
+
+### Directory picker, suggestions or search index problems
+
+- **Save-directory suggestions are missing a folder or suggest the wrong one**: the suggestion index is built only from paths already recorded in the database — subscription `target_dir` / `source_save_dir`, parent folders of saved/staged items, and parent folders of download destinations — capped at 600 entries. It is string ranking, not semantic search and not a drive crawl. Browse to a new folder with the directory picker or save a subscription there; use MCP `suggest_save_dirs` only for callers allowed to see those accounts (account isolation is enforced there).
+- **Directory picker shows an old listing or a deleted folder**: listings are cached for 10 minutes; opening the picker shows cached entries then refreshes in the background. Submitting a subscription re-lists the parent with `refresh=1` and refuses a missing leaf inline. A network error during that check does not block saving (no answer is not a no).
+- **Directory picker says `LIST_TOO_LARGE` (422)**: the folder has more subdirectories than the 10-page × 100-entry safety cap. The gateway refuses to cache a truncated list so no directory looks silently deleted. Split the folder in the cloud drive or type the absolute path directly.
+- **Search index is empty or sparse**: the index is the union of queries actually asked (web `/search` and sweeps), not a full-drive index. Run queries or a sweep from `/search` (up to 24 keywords from subscription names and `target_dir` leaves; generic names such as `我的转存` / `下载` and one-character names are skipped). The background sweeper runs by default every 6 hours and needs a healthy account whose provider declares `own.search` — Baidu only; Quark has no cloud search. `source_save_dir` and `download_subdir` are not sweep keywords, though recorded download/save paths still feed directory suggestions.
+- **Search results say the window is full, or nothing was found**: Baidu returns one fuzzy window of about 500 rows and ignores paging, so a filled window is marked incomplete and `not found` means unknown. A failed query is recorded as failed, not as zero results. Try a more specific filename/folder term, use directory traversal search (`search_files`), or check `only=unrecorded` to hide items already recorded.
+- **Search index rows not disappearing**: `drive_index` / `drive_queries` are not pruned by the hourly maintenance job (only audit log and expired credentials have retention). Do not edit these tables manually; back up the database before maintenance.
+- **MCP `search_drive` differs from `/search`**: `search_drive` is a direct live, paginated query (default 20, max 100 per page) and does not write the local web search index. MCP `sweep_search_index` runs a recorded sweep.
 
 ### Download or relay queue stuck
 
@@ -177,7 +188,8 @@ docker compose logs --tail=100 webdav baidu-adapter quark-adapter
 
 - **Re-check accounts**: trigger check in `/accounts`; the background checker also runs every 6 hours.
 - **Refresh provider capabilities**: restart core or let the 60-second registry refresh run after an adapter change.
-- **Refresh search index**: run a sweep from `/search`; automatic sweeps respect `INDEX_SWEEP_HOURS` (default 6 hours) and are intentionally small.
+- **Refresh search index**: run a sweep from `/search`; automatic sweeps respect `INDEX_SWEEP_HOURS` (default 6 hours), use at most 24 keywords and are intentionally small. Check `/search?tab=index` for coverage and truncated-window counts.
+- **Directory picker cache**: entries expire after 10 minutes per `(provider, account, path)`; `refresh=1` (including subscription submit revalidation) bypasses the cache. Incomplete listings are never cached. Details: [SEARCH_AND_DIRECTORIES.md](SEARCH_AND_DIRECTORIES.md).
 - **Rotate WebDAV credential**: use rotate in `/webdav`; the old password stops working immediately and `users.json` is rewritten atomically. Revoke unused credentials rather than leaving them enabled.
 - **Revoke sessions/tokens**: `/sessions` (single session, by subject, or all others), `/tokens`, `/oauth` (client tokens or whole client).
 - **Change admin password/TOTP**: `/security`; both require current credentials; recovery codes are shown only once when generated.

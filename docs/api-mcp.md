@@ -110,7 +110,7 @@ null    // 不隔离：看全部账号
 |---|---|
 | `list_subscriptions` | 订阅列表（源/目标身份、模式、状态、下次运行） |
 | `get_subscription` | 单个订阅 |
-| `suggest_save_dirs` | 按「目录名与订阅标题的匹配度」推荐目标目录（**整订阅级**建议） |
+| `suggest_save_dirs` | 从本地已知目录索引（订阅保存 / 暂存目录、已保存 / 暂存条目的父目录、下载目的地的父目录；不爬盘）按目录名匹配度推荐目标目录（**整订阅级**建议；受账号隔离约束，返回 `{targetDir, rank}`） |
 | `suggest_placement` | 按「文件与已有目录内容的相关性」给单个文件排候选（`score` + 逐信号 + `algorithm`，中性无评级） |
 | `apply_placement` | 记录采纳：`targets` = `{remoteKey: dir}`，`confirm` 必须等于条目数，审计 `actor=agent` |
 | `create_subscription` / `update_subscription` / `delete_subscription` | 增改删（删除要 `confirm: true`；保存会把出错停住的订阅解除停泊）。`tags` 是订阅标签数组，数量不限，用于页面筛选与唤醒作用域；`update_subscription` 传 `tags: []` 清空 |
@@ -138,8 +138,9 @@ null    // 不隔离：看全部账号
 | `list_files` | 列目录（分页） |
 | `get_file_meta` | 路径 → 元数据 |
 | `file_info` | 单条完整元数据（含 `dlink`） |
-| `search_drive` | 服务端搜索（百度 `/api/search`，快、模糊、窗口约 500） |
+| `search_drive` | 服务端搜索（百度 `/api/search`，快、模糊、窗口约 500；返回分页默认 20、最多 100；直接实时查询，不写入本地网页搜索索引） |
 | `search_files` | 走目录遍历的文件名搜索（`depth` 控制层数，慢） |
+| `sweep_search_index` | 触发一轮索引扫描（默认用订阅名与 `target_dir` 末段生成的 ≤24 个关键词，也可传入 `keywords`；只选声明 `own.search` 的账号并受账号隔离约束；返回 `provider/accountId/keywords/asked/failed/found`） |
 | `mkdir` / `rename` / `copy` / `remove` | 目录与文件操作（后三个要 `confirm`；`remove` 的 `confirm` 必须等于逗号连接的路径） |
 | `upload_local` / `get_upload_status` | 上传本地文件（仅 `UPLOAD_ROOTS` 之下）并轮询进度 |
 | `enqueue_download` | 把网盘路径排进下载队列（`confirm` = 逗号连接路径） |

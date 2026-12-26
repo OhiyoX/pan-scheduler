@@ -35,6 +35,7 @@ Screenshots are captured from Pan Scheduler v2.13.5 (base `bac0a50`) on a synthe
 | --- | --- |
 | **One pipeline from share link to NAS** | Subscribe to a Baidu or Quark share link, poll it on a cron schedule, transfer only new items, then relay or download them to a local folder. No more manual “save → download” loops. |
 | **Two clouds, three transfer modes** | Same-account **native** transfer; cross-account or cross-provider **relay** through a staging folder on your drive; **auto** chooses the right mode. Source files can be kept or cleaned up. |
+| **Directory advice without crawls** | Save-directory suggestions and native-import recommendations are ranked locally from paths the install already knows: subscription destinations, saved/staged item paths and download destinations. The directory picker adds a 10-minute cache, background refresh, instant in-folder filtering and submit-time revalidation — no drive crawl, no silent truncation. |
 | **MCP built for AI agents** | **71 MCP tools** cover accounts, subscriptions, files, shares, recycle bin, runs, queues and wake events. OAuth 2.1 (PKCE, dynamic registration, rotating refresh tokens) plus static Bearer tokens. |
 | **Granular, layered permissions** | Restrict users, OAuth clients and tokens by scope, tool allow-list, argument constraints, time window and account isolation. Every MCP call is audited; destructive tools require exact confirmation. |
 | **WebDAV for real media players** | Mount one cloud account, a root path, or **all accounts** as `/dav/<用户名>/` for Infuse, rclone, Finder or Windows. Read-only credentials, encrypted credentials, HTTPS enforcement and audit trails. |
@@ -93,14 +94,19 @@ Four Docker services: `app` (core), `webdav`, `baidu-adapter`, `quark-adapter`. 
 - Share filters: include/exclude directories, include/exclude name patterns, transfer/download scopes, with a dry-run preview against already discovered items.
 - Tags for filtering and wake scopes; dedupe by name/size and optional MD5; per-item transfer/download actions.
 - Native subscription support where a provider exposes it: list, add/cancel and import into Pan Scheduler; providers and operations are capability-gated.
+- **No-crawl save-directory suggestions**: the known-directory index is built from subscription `target_dir` / `source_save_dir`, parent folders of saved or staged items, and parent folders of download destinations. Suggestions rank locally with NFKC/case/punctuation folding, exact-folder-name preference, coverage bonus and shallower-folder tie-breaks; the admin form and MCP `suggest_save_dirs` use the same ordering, while MCP/import callers respect account isolation. Native import can fill per-row recommendations with one click.
+- **Directory picker**: cached per `(provider, account, path)` for 10 minutes in SQLite, opens from cache and refreshes in the background; the in-folder search filters loaded subdirectories without another adapter call; subscription submit re-lists the parent with `refresh=1` to catch deleted folders. Listings page through at most 10 × 100 subdirectories and return `LIST_TOO_LARGE` instead of caching a truncated listing.
 - Placement suggestions (`suggest_placement` / UI) rank destination directories using explainable signals — the machine proposes, a human or agent accepts. Nothing moves until applied.
 - Per-run detail pages list every discovered item and its outcome, saved path or error.
+- Details: **[docs/SEARCH_AND_DIRECTORIES.md](docs/SEARCH_AND_DIRECTORIES.md)**.
 
 ### Downloads, relays & search
 
 - Download queue with queueing states, byte progress, speed, local path, retry and cancel.
 - Relay queue with queued → downloading → uploading → uploaded/failed stages and progress; optionally removes source copies after upload (`keep_source_copy` / transfer mode).
-- Server-side search for Baidu (with local result index and recorded queries) plus directory-traversal search; a sweep can index from subscription names and target folders.
+- **Search index built from real queries, not a crawl**: Baidu's `/api/search` is a fuzzy window of about 500 rows. The local `drive_index` / `drive_queries` tables store the union of queries asked, hit metadata, coverage, truncation flags and failures (a failed query is never saved as zero results). Hits are annotated against recorded content in this order: MD5 → saved path → name + size; folders that contain recorded files say so. Results paginate at 50 per page and filled windows are labelled incomplete.
+- **Bounded sweeps**: every 6 hours by default (`INDEX_SWEEP_HOURS`), using up to 24 keywords from subscription names and `target_dir` leaf names; one-character strings and generic container names such as `我的转存` / `下载` are skipped, and the sweeper picks an account whose provider declares `own.search` (Baidu; Quark has no cloud search). A sweep can also be run from `/search` or MCP `sweep_search_index`. The search index is not a full-drive crawl, and the sweep plan does not currently add `source_save_dir` or `download_subdir` keywords.
+- Directory-traversal search (`search_files`) remains available when exact filename search is needed; cloud search is approximate/windowed.
 - File manager: browse, mkdir, rename, copy, remove (to recycle bin where supported), upload, shares, recycle bin, revision history and rollback.
 - Optional `NOTIFY_WEBHOOK_URL` for redacted event notifications.
 
@@ -211,6 +217,8 @@ Typical agent tasks: list failed runs and retry downloads, search a drive for a 
 - **WebDAV**: HTTPS required; `Depth` 0/1 only; no streaming `GET` yet; large transfers have a 6-hour core cap and need matching reverse-proxy timeouts; provider delete limitations (for example Baidu SMS verification) are reported as errors.
 - **Quark uploads**: very large multi-part uploads are not verified in this release; check adapter capabilities and limits before relying on them.
 - **Cloud-side search**: Baidu server search is approximate/windowed; use directory search or the local index when exactness matters.
+- **Local directory index limits**: save-directory suggestions only know directories already recorded from subscriptions, saved/staged items and download destinations (capped at 600 entries); they do not crawl the drive and are string-ranked, not semantic. Directory picker listings over 1,000 subdirectories are refused with `LIST_TOO_LARGE` rather than truncated.
+- **Search index limits**: the index is the union of queries asked (maximum ~500 rows per Baidu window), not a full-drive index; only `/search` and sweeps populate it (`MCP search_drive` is a direct live query), and its rows are not auto-pruned.
 - **Session expiry**: provider cookie sessions expire; refresh cookies via the browser helper or QR login.
 - **No bundled credentials**: the repository contains no real accounts, cookies, tokens or production configuration. Demo screenshots use synthetic data.
 
@@ -219,6 +227,7 @@ Typical agent tasks: list failed runs and retry downloads, search a drive for a 
 - [docs/README.md](docs/README.md) — documentation index
 - [GitHub Wiki](https://github.com/OhiyoX/pan-scheduler/wiki) — task-oriented wiki: architecture, deployment, operations, security, MCP/OAuth, WebDAV and testing
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — runtime topology, components, workers, storage, subscription pipeline and adapters
+- [docs/SEARCH_AND_DIRECTORIES.md](docs/SEARCH_AND_DIRECTORIES.md) — search index, known-directory suggestions, picker cache and limits
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker Compose, `.env` reference, reverse proxy, browser extension, upgrades and rollbacks
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — health checks, automatic recovery, troubleshooting, backups, restore and audit verification
 - [docs/SECURITY.md](docs/SECURITY.md) — secret storage, authentication, MCP/OAuth permissions, WebDAV security, audit chain and hardening checklist
@@ -254,6 +263,7 @@ Typical agent tasks: list failed runs and retry downloads, search a drive for a 
 | --- | --- |
 | **一条流水线管到底** | 订阅分享链接 → 定时检查更新 → 只转存新增文件 → 跨盘中转或下载到 NAS，不再手动反复「保存 → 下载」。 |
 | **双网盘 + 三种转存模式** | 同账号走 **原生转存**；跨账号 / 跨服务商走 **中转**（经暂存目录）；**自动**按条件选择。源文件可保留或清理。 |
+| **不爬盘的目录建议** | 保存目录建议与原生导入推荐由本地已知路径排序：订阅目标 / 暂存目录、已保存或暂存条目的父目录、下载请求的远端目录；目录选择器带 10 分钟缓存、后台刷新、当前目录即时过滤与提交前复核，不扫描整盘，也不缓存被截断的列表。 |
 | **为 AI Agent 准备的 MCP** | 内置 **71 个 MCP 工具**，覆盖账号、订阅、文件、分享、回收站、运行、队列与批次唤醒；支持 OAuth 2.1（PKCE、动态注册、刷新令牌轮换）与静态 Bearer 令牌。 |
 | **分层授权，细到工具与时间窗** | 用户、OAuth 客户端、令牌三层收窄：scope、工具白名单与参数约束、时间窗、账号隔离；每次调用写审计，破坏性操作必须精确确认。 |
 | **WebDAV 挂载网盘** | 单个账号、根路径或**所有网盘**挂成 `/dav/<用户名>/`，Infuse / rclone / Finder / Windows 直接访问；支持只读凭据、加密保存、强制 HTTPS 与审计。 |
@@ -286,12 +296,17 @@ Typical agent tasks: list failed runs and retry downloads, search a drive for a 
 - **原生 / 中转 / 自动** 三种转存模式；跨账号或跨服务商自动走中转暂存目录，可保留或清理源副本。
 - 包含 / 排除目录与文件名规则、转存 / 下载作用域、对已发现条目的干跑预览；标签、去重与可选 MD5 校验；按条目多选转存 / 下载。
 - 网盘原生订阅能力（列表、添加 / 取消、导入调度器）按服务商能力开关；条目浮动归位建议给出信号与分数，由人或 Agent 采纳后才生效。
+- **不爬盘的保存目录建议**：本地已知目录索引来自订阅 `target_dir` / `source_save_dir`、已保存 / 已暂存条目（`saved_path` / `source_path`）的父目录，以及下载请求（`downloads.remote_path`）的远端父目录；NFKC / 大小写 / 标点归一化后按目录名精确匹配、覆盖率与较浅目录优先排序。后台表单与 MCP `suggest_save_dirs` 共用同一排序，MCP / 导入调用按可见账号隔离；原生导入可一键「识别」逐行推荐目录。
+- **目录选择器**：按 `(provider, account, path)` 缓存 10 分钟，先显示缓存再后台刷新；当前目录内的搜索只过滤已加载子目录、不发额外请求；订阅提交前用 `refresh=1` 复核父目录，目录被删会内联报错。最多翻 10 页 × 100 个子目录，仍不完整则返回 `LIST_TOO_LARGE`，不缓存截断结果。
 - 每次运行都有逐文件明细：发现、新增、保存、中转、跳过、失败与错误原因。
+- 细节见 **[docs/SEARCH_AND_DIRECTORIES.md](docs/SEARCH_AND_DIRECTORIES.md)**。
 
 **下载、中转与搜索**
 - 下载队列：排队 / 下载中 / 完成 / 失败，字节进度、速度、本地路径、重试与取消。
 - 中转队列：排队 → 下载中 → 上传中 → 完成 / 失败，带进度与目标路径。
-- 百度云端搜索（带本地结果索引与查询记录）+ 目录遍历搜索；可按订阅名与目标目录执行索引扫描。
+- **搜索索引来自真实查询，不是爬盘**：百度 `/api/search` 只返回约 500 行的模糊窗口；本地 `drive_index` / `drive_queries` 保存已查关键词命中的并集、覆盖信息、窗口打满标记与失败记录（失败查询不会记成 0 结果）。结果按 MD5 → 保存路径 → 同名同大小 标注已有记录；包含已记录文件的目录会显示其数量；每页 50 条，窗口打满会明确提示不完整。
+- **有界扫描**：后台默认每 6 小时（`INDEX_SWEEP_HOURS`）最多用 24 个关键词扫描一次，关键词来自订阅名与 `target_dir` 末段目录名；跳过单字符与「我的转存 / 下载」等泛化容器名；只选声明 `own.search` 的可用账号（百度；夸克无云端搜索）。也可在 `/search` 手动「跑一轮扫描」或通过 MCP `sweep_search_index` 触发。索引不是全盘扫描，扫描关键词目前不包含 `source_save_dir` / `download_subdir`。
+- 需要精确文件名时可使用目录遍历搜索（`search_files`）；云端搜索是模糊且有窗口限制的。
 - 文件管理：目录浏览、新建目录、改名、复制、删除、上传、分享、回收站、历史版本与回滚（以服务商能力为准）。
 - 可选 `NOTIFY_WEBHOOK_URL` 脱敏事件通知。
 
@@ -386,6 +401,8 @@ cd app/webdav && pip install -r requirements.txt && python3 -m unittest discover
 - **WebDAV**：必须 HTTPS；`Depth` 仅 0/1；`GET` 暂不流式；单次传输核心上限 6 小时，反向代理超时需匹配；百度删除可能要求短信验证，WebDAV 客户端只收到通用错误。
 - **夸克上传**：超大文件的分片上传尚未充分验证，请先确认适配器能力与限制。
 - **云端搜索**：百度服务端搜索为模糊 / 有窗口限制；需要精确结果时用目录搜索或本地索引。
+- **本地目录索引限制**：保存目录建议只包含订阅、已保存 / 暂存条目与下载请求记录过的目录（上限 600 条），不爬盘、不是语义匹配；目录选择器超过 1,000 个子目录会报 `LIST_TOO_LARGE`，不会截断后照常缓存。
+- **搜索索引限制**：索引是已发起查询的并集（百度单次窗口约 500 行），不是全盘索引；仅 `/search` 与扫描写入本地索引（MCP `search_drive` 是直接实时查询），索引行不会自动清理。
 - **会话过期**：网盘网页会话会过期，需用浏览器助手或扫码重新获取 Cookie。
 - **不含真实凭据**：仓库没有任何真实账号、Cookie、令牌或生产配置；演示截图使用合成数据。
 
@@ -394,6 +411,7 @@ cd app/webdav && pip install -r requirements.txt && python3 -m unittest discover
 - [docs/README.md](docs/README.md) — 文档总览
 - [GitHub Wiki](https://github.com/OhiyoX/pan-scheduler/wiki) — 任务导向 Wiki：架构、部署、运维、安全、MCP/OAuth、WebDAV 与测试
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 运行拓扑、组件、后台任务、存储、订阅流水线与适配器
+- [docs/SEARCH_AND_DIRECTORIES.md](docs/SEARCH_AND_DIRECTORIES.md) — 搜索索引、已知目录建议、选择器缓存与限制
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker Compose、环境变量、反向代理、浏览器扩展、升级与回滚
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — 健康检查、自动恢复、故障排查、备份恢复与审计校验
 - [docs/SECURITY.md](docs/SECURITY.md) — 密钥存储、登录认证、MCP/OAuth 权限、WebDAV 安全、审计链与加固清单

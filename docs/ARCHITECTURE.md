@@ -70,7 +70,7 @@ On boot the core:
 | Relay worker | 5 s tick | Moves files between accounts/providers: source download to staging, target upload, commit, optional source cleanup. |
 | Provider registry refresh | 60 s | Re-reads adapter manifests and capability lists. |
 | Account checker | 6 h per account | Re-checks account credentials/quota and sends auth-failure events. |
-| Drive index sweeper | 6 h default (`INDEX_SWEEP_HOURS`) | Runs a small set of search queries (at most 24) to keep the local index warm; it is not a full crawl. |
+| Drive index sweeper | 6 h default (`INDEX_SWEEP_HOURS`) | Runs at most 24 sweep keywords derived from subscription names and `target_dir` leaf names on the first healthy account whose provider declares `own.search` (Baidu); skips generic and one-character keywords; not a full crawl. |
 | Batch wake | Event-driven | Collects saved/downloaded items and delivers debounced batches to task targets. |
 | Maintenance | 1 h | Prunes audit rows older than `AUDIT_RETENTION_DAYS` (default 90, writing an anchor first) and cleans expired/revoked tokens and sessions after a 30-day grace period. |
 
@@ -80,7 +80,7 @@ The handlers are idempotent around SQLite state: a worker re-reads the row befor
 
 | Path | Contents |
 | --- | --- |
-| `/data/hub.db` (+ `-wal`/`-shm`) | Accounts, encrypted credentials, subscriptions, items, runs, downloads, relays, shares, index, users, sessions, OAuth clients/tokens, static tokens, WebDAV credentials, wake tasks/targets, audit log, settings. |
+| `/data/hub.db` (+ `-wal`/`-shm`) | Accounts, encrypted credentials, subscriptions, items, runs, downloads, relays, shares, drive search index and query log, directory picker cache, users, sessions, OAuth clients/tokens, static tokens, WebDAV credentials, wake tasks/targets, audit log, settings. |
 | `/data/tmp` | Upload staging (`/data/tmp/webdav` is the WebDAV PUT spool; adapters see the same directory as `/uploads` read-only). |
 | `/data/webdav/users.json` | Derived Basic Auth records for the gateway: scrypt hash, root, read-only flag. No plaintext or decryptable password. |
 | `/downloads` | Final download files and relay staging under `/downloads/.relay`. The WebDAV container gets a narrow read-write mount for `/downloads/.webdav` only. |
@@ -115,6 +115,14 @@ Error policy is deliberate: an expired provider session parks the account and it
 
 The relay worker downloads the source file into `/downloads/.relay/<itemId>`, uploads it to the target account, commits the item path, optionally removes the source copy, and removes staging on success. Download and relay failures retry up to three attempts with exponential backoff (30 s base, capped at 1 h). Download staging requires 10 GiB free, relay staging requires 20 GiB free; below those thresholds new work pauses and a `disk_low` event is emitted. Terminal failures stop retrying.
 
+## Search, directory suggestions and picker cache
+
+Three local helpers avoid expensive provider crawls. Full behaviour and limits are in [SEARCH_AND_DIRECTORIES.md](SEARCH_AND_DIRECTORIES.md).
+
+- **Known-directory index (`dir-suggest.mjs`)**: builds save-directory suggestions from paths the install already knows — subscription `target_dir` / `source_save_dir` / `download_subdir`, parent directories of `items.saved_path` (fallback `source_path`), and parent directories of `downloads.remote_path`, seeded with `/` and capped at 600 deduplicated entries. Ranking is local string matching (NFKC/case/punctuation folding, exact folder name over substring, coverage bonus, shallower folder tie-break). It powers the subscription form combobox, native-import per-row recommendations, MCP `suggest_save_dirs` and the optional `scripts/isolate-target-dirs.mjs` maintenance utility. MCP/import callers apply account isolation; the admin form sees all known directories.
+- **Directory picker cache (`dir_cache`)**: `GET /subscriptions/dirs` lists real subdirectories via `own.list` with `dirs_only` and `page_size: 100`, following pages up to 10 × 100 entries. Complete results are cached per `(provider, account_id, path)` for 10 minutes in SQLite; `refresh=1` bypasses the cache. An incomplete listing returns `422 LIST_TOO_LARGE` and is not cached. The browser renders cached data immediately, refreshes in the background, filters the loaded folder client-side without another request, and re-checks the chosen parent with `refresh=1` on subscription submit (while allowing submit when the network cannot answer).
+- **Search index (`drive_index` / `drive_queries`)**: Baidu `/api/search` is a fuzzy single-window search of about 500 rows, not an enumerable drive. `/search` records each query (returned, total, truncated, failure, source) and stores hit metadata keyed by provider/account/path; a filled window is marked truncated rather than treated as complete. Hits are annotated against recorded content by MD5, saved path, then name+size; folders count recorded files underneath. The sweeper uses up to 24 keywords from subscription names and `target_dir` leaves (skipping short/generic keywords) on a provider with `own.search`; the plan does not add `source_save_dir` or `download_subdir` keywords. Placement ranking reuses saved paths plus recent `drive_index` rows.
+
 ## Web UI, HTTP API, MCP and OAuth
 
 The web layer is server-rendered HTML plus a small vanilla JavaScript file, with no frontend build step. A single CSS file and JS file are served from the app origin with a content hash in the asset URL (`?v=<sha256 prefix>`) and immutable caching. Responses set a strict Content Security Policy (`default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'`) and `X-Content-Type-Options: nosniff`. Write requests check a CSRF token; HTML writes answer `303` with a feedback code. The UI design rules live in [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md).
@@ -144,11 +152,12 @@ A **wake task** defines a scope (subscriptions and/or tag groups), triggers (`on
 - Provider endpoints are unofficial and can change; adapters must normalise errors instead of leaking raw exceptions.
 - SQLite and local disk are the only state stores. There is no external queue, cache or database to operate.
 - WebDAV `GET` is download-then-serve, not streaming or range-proxying from the provider; large media first-byte latency is expected.
-- Search is a local index built from user searches and a light sweep, plus provider-supported search where available; it is not a complete crawl of a drive.
+- Search is a local index built from user searches and a light sweep, not a complete crawl of a drive. Directory suggestions use only recorded paths and are string-ranked; the picker cache is per path and refuses truncated listings.
 - The project targets a single operator/administrator account with optional restricted users; it is not a multi-tenant SaaS platform.
 
 ## Related documents
 
+- [SEARCH_AND_DIRECTORIES.md](SEARCH_AND_DIRECTORIES.md) — search index, known-directory suggestions, picker cache and limits.
 - [DEPLOYMENT.md](DEPLOYMENT.md) — Compose, reverse proxy, first boot and upgrades.
 - [OPERATIONS.md](OPERATIONS.md) — health checks, recovery, backups and troubleshooting.
 - [SECURITY.md](SECURITY.md) — credentials, access control, audit and hardening.

@@ -53,15 +53,17 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/search` | `q`、`provider`、`account`、`only=unrecorded`、`tab=index`；命中即写索引 |
-| POST | `/search/sweep` | 用「订阅名 + 目标目录尾段」跑一轮（24 个关键词，串行 + 400ms 间隔） |
+| GET | `/search` | `q`、`provider`、`account`、`only=unrecorded`、`tab=index`；命中即写 `drive_index` 与 `drive_queries`，结果每页 50 条，按 MD5 → 保存路径 → 同名同大小 标注，约 500 行窗口打满会标记不完整 |
+| POST | `/search/sweep` | 用「订阅名 + 目标目录末段」跑一轮（最多 24 个关键词，跳过单字符与泛化容器名，串行 + 400ms 间隔），写索引与审计 |
+
+搜索索引是**已发起查询的并集**，不是全盘扫描：百度 `/api/search` 是模糊单窗口（约 500 行）且忽略翻页；失败的查询记为失败而非 0 结果。完整说明（含目录建议索引与选择器缓存）：[SEARCH_AND_DIRECTORIES.md](SEARCH_AND_DIRECTORIES.md)（英文）。
 
 ### 2.4 订阅
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/subscriptions` | 列表（`state=all/…`） |
-| GET | `/subscriptions/dirs` | 目录选择器（`provider`、`account`、`path`、`refresh=1` 强制刷新；10 分钟缓存） |
+| GET | `/subscriptions/dirs` | 目录选择器（`provider`、`account`、`path`、`refresh=1` 绕过缓存；每路径缓存 10 分钟；`dirs_only` 每页 100、最多 10 页，仍不完整返回 422 `LIST_TOO_LARGE` 且不缓存） |
 | GET | `/subscriptions/new` · `/subscriptions/import` | 新建 / 从分享批量导入 |
 | POST | `/subscriptions` · `/subscriptions/import` | 创建 |
 | GET | `/subscriptions/:id` | 详情（`dir` 目录浏览、`items=all/new/failed/downloaded` 过滤） |
