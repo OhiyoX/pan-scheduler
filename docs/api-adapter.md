@@ -136,7 +136,7 @@ manifest 当前声明 18 项能力：没有二维码登录（`account.qr`）与�
 | `POST /v1/own/list` | `credential`, `path`, `page`, `page_size` | `entries[]`, `total`, `page`, `page_size`, `has_more`（无 `dirs_only`） |
 | `POST /v1/own/meta` | `credential`, `paths[]` | `entries[]` |
 | `POST /v1/own/mkdir` / `rename` / `copy` / `remove` | 同百度 | `ok` |
-| `POST /v1/own/search` | `credential`, `keyword`, `dir`, `recursion`, `page`, `num`, `order`, `desc` | `entries[]`, `total`（条目带完整父路径） |
+| `POST /v1/own/search` | `credential`, `keyword`, `dir`, `recursion`, `page`, `num`, `order`, `desc` | `entries[]`, `total`（条目带完整父路径；适配器单次最多 100 行，`num` 上限 100） |
 | `POST /v1/own/exists` | `credential`, `items[]`（`name`,`size`,`md5`）, `workers` | `matches`: `{found: {name: path}, unknown: [name…]}`（能力门 `own.search`；忽略目录，按 name+size+md5 比对） |
 | `POST /v1/own/info` | `credential`, `fs_ids[]` | `entries[]`（条目带完整父路径） |
 | `POST /v1/own/share/create` | `credential`, `paths[]`, `period_days`, `password` | `share_url`, `share_id`, `password`（无 knowledge/auto_transfer） |

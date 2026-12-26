@@ -83,22 +83,22 @@ Response: `{ "path": "...", "dirs": ["/.../A", "/.../B"], "cached": true, "fetch
 
 ## 3. Search index (`drive_index` / `drive_queries`)
 
-Baidu's `/api/search` is a fuzzy token search that ignores paging parameters and returns a single window of about 500 rows. Core cannot enumerate a whole drive, so the local search index is an **honest union of the questions asked**, not a full-drive index and not a crawler.
+Baidu's `/api/search` is a fuzzy token search that ignores paging parameters and returns a single window of about 500 rows. Quark's `/file/search` is paged, but the Quark adapter caps one search call at 100 rows. Core cannot enumerate a whole drive, so the local search index is an **honest union of the questions asked**, not a full-drive index and not a crawler.
 
 ### What is recorded
 
 - `drive_index`: one row per `(provider, account_id, path)` with name, remote key, size, md5, directory flag, mtime, the keyword that found it, first seen and last seen time. Repeats update the row instead of duplicating it and preserve non-null metadata.
 - `drive_queries`: every query with keyword, time, returned count, provider total, whether the 500-row window filled (`truncated`), source (`manual` or `sweep`) and any error.
 
-A failed search is recorded as a failed query, never as a zero-result success. A search whose returned rows or provider total reaches 500 is flagged as truncated; the UI shows a banner saying the window is full and the result may be incomplete, so "not found" is treated as "unknown". Index rows are not pruned by a retention job; clear or rebuild the database only with normal backup/restore procedures.
+A failed search is recorded as a failed query, never as a zero-result success. A search whose returned rows or provider total reaches 500 is flagged as truncated; the UI shows a banner saying the window is full and the result may be incomplete, so "not found" is treated as "unknown". The truncation flag is keyed to the 500-row Baidu window; a Quark response is capped at 100 rows by the adapter, so compare `total` with returned rows for Quark. Index rows are not pruned by a retention job; clear or rebuild the database only with normal backup/restore procedures.
 
 ### Searching and annotation
 
-- The web `/search` page calls the adapter (`num: 500`), writes hits and the query record, then annotates hits against the target account's recorded content in this order: **MD5 → exact saved path → name + size**.
+- The web `/search` page calls the adapter (`num: 500`; Baidu returns up to its ~500-row window, the Quark adapter caps at 100 rows and later provider pages are not requested), writes hits and the query record, then annotates hits against the target account's recorded content in this order: **MD5 → exact saved path → name + size**.
 - A folder hit is not marked "never seen" if recorded files sit below it: it reports how many recorded files are inside (`目录里有我们的东西`).
 - Results are paginated at 50 per page; the page shell streams before the adapter answer. `only=unrecorded` hides hits already recorded. Result rows expose the same file actions as `/files`, subject to the same provider capability gates.
 - The index tab shows totals (rows, directories, queries, truncated count, last query time) and the newest index rows (up to 200, newest hit first by default).
-- MCP `search_drive` is a direct live query with paging (default 20, max 100 per page) and does not write the web search index. MCP `sweep_search_index` runs the same recorded sweep as the web action.
+- MCP `search_drive` is a direct live query with paging (default 20, max 100 per page) and does not write the web search index; it returns at most the adapter's live window (about 500 for Baidu, 100 for Quark), and exposes `total` alongside `returned`. MCP `sweep_search_index` runs the same recorded sweep as the web action.
 
 ### Sweep keyword plan
 
@@ -114,7 +114,7 @@ Note: the sweep plan currently reads subscription names and `target_dir` leaves 
 
 Sweep execution:
 
-- **Background sweeper:** due every 6 hours by default (`INDEX_SWEEP_HOURS`), checks every 10 minutes, waits 60 seconds after boot. It picks the first account with status `ok` whose provider declares `own.search` (Baidu; Quark does not expose search), logs a warning if none exists, pauses about 600 ms between keywords and stamps `drive_index.last_sweep_at`.
+- **Background sweeper:** due every 6 hours by default (`INDEX_SWEEP_HOURS`), checks every 10 minutes, waits 60 seconds after boot. It picks the first account with status `ok` whose provider declares `own.search` (both Baidu and Quark declare it), logs a warning if none exists, pauses about 600 ms between keywords and stamps `drive_index.last_sweep_at`.
 - **Web "跑一轮扫描":** `POST /search/sweep` uses up to 24 keywords, pauses 400 ms between queries, writes an audit row `drive_index.sweep` and redirects to the index tab.
 - **MCP `sweep_search_index`:** runs the plan (or supplied keywords) for a chosen/allowed searchable account, audits it and returns keyword/ask/failure/hit counts.
 
@@ -127,8 +127,8 @@ Per-file placement suggestions (`suggest_placement`) build their candidate index
 | Behaviour | Detail |
 | --- | --- |
 | Full-drive crawl | None. Search index and suggestions only use queries and records already present. |
-| Cloud search availability | Baidu only (`own.search`); Quark does not provide cloud search. |
-| Search window | About 500 rows; filled windows are flagged incomplete rather than treated as exhaustive. |
+| Cloud search availability | Both providers declare `own.search`: Baidu `/api/search` and Quark `/file/search`. |
+| Search window | Baidu returns a single ~500-row window; Quark is paged but the adapter caps one call at 100 rows. A ~500-row count is flagged incomplete; for Quark compare `total` with returned rows. |
 | Search result paging | 50 rows per web page; MCP direct search defaults to 20, max 100 per page. |
 | Directory suggestion sources | Subscriptions, saved/staged items, download destinations; capped at 600 directories. |
 | Directory suggestion scope | Account-isolation filtered for MCP/native-import callers; admin form sees all known dirs. |

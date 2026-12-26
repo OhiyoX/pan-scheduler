@@ -47,8 +47,8 @@ Edit `.env` and set at minimum:
 | `WEBDAV_PORT` / `WEBDAV_BIND` | optional | Default `127.0.0.1:5278` on the host. Keep it on loopback when nginx runs on the same host; use a private host address only when nginx runs on another trusted host. Never publish it to the internet or bind `0.0.0.0`. |
 | `WEBDAV_ALLOW_HTTP` | optional | Keep `0`. Set `1` only for temporary LAN debugging of WebDAV over plain HTTP. |
 | `AUDIT_RETENTION_DAYS` | optional | Default `90`. Audit pruning writes an anchor row so chain verification can continue. |
-| `UPLOAD_ROOTS` / `UPLOAD_MAX_BYTES` | optional | Web upload staging root(s) and per-upload limit; defaults `/data/tmp` and 2 GiB in the sample `.env`. |
-| `NOTIFY_WEBHOOK_URL` | optional | Receives redacted JSON event notifications for failures/disk-low/auth events; failures are logged and ignored. |
+| `UPLOAD_ROOTS` / `UPLOAD_MAX_BYTES` | optional | `UPLOAD_ROOTS` is the allow-list of local paths MCP `upload_local` may read (default `/data/tmp`); `UPLOAD_MAX_BYTES` caps each browser upload (default 2 GiB). WebDAV has its own `DAV_MAX_UPLOAD_BYTES`. |
+| `NOTIFY_WEBHOOK_URL` | optional | Receives redacted JSON events for run summaries/failures, download/relay failures, relay cleanup skips/errors, disk-low and account auth expiry (5 s timeout, best-effort); failures are logged and ignored. |
 
 Optional runtime tuning lives in `docker-compose.yaml` and `app/core/src/config.mjs`: `PORT` (default 5277), `DATA_DIR` (`/data`), `DOWNLOAD_ROOT` (`/downloads`), `ADMIN_SESSION_TTL_SECONDS` (4 h), `USER_SESSION_TTL_SECONDS` (12 h), `WEBDAV_TRANSFER_TIMEOUT_MS` (6 h), `OAUTH_FORM_BYTES` (16 KiB), `INDEX_SWEEP_HOURS` (6) and `DAV_MAX_UPLOAD_BYTES` (2 GiB).
 

@@ -96,7 +96,7 @@ null    // 不隔离：看全部账号
 | `get_provider` | 单个服务商 |
 | `list_accounts` | 账号列表（**不含凭据**） |
 | `get_account` | 单个账号（provider/状态/配额） |
-| `check_account` | 用存量凭据向服务商核验，刷新配额与状态（凭据不出库） |
+| `check_account` | 用存量凭据向服务商核验，刷新配额与状态（凭据不出库；后台每 6 小时也会自动复检启用账号） |
 | `check_provider` | 问适配器自己的健康 |
 | `create_account` | 用 Cookie 建账号：**先核验再落库**，`confirm` = `provider:name` |
 | `upload_account_credential` | 替换账号 Cookie：同样先核验，`confirm` = `provider:accountId` |
@@ -138,9 +138,9 @@ null    // 不隔离：看全部账号
 | `list_files` | 列目录（分页） |
 | `get_file_meta` | 路径 → 元数据 |
 | `file_info` | 单条完整元数据（含 `dlink`） |
-| `search_drive` | 服务端搜索（百度 `/api/search`，快、模糊、窗口约 500；返回分页默认 20、最多 100；直接实时查询，不写入本地网页搜索索引） |
+| `search_drive` | 服务端实时搜索（百度 `/api/search` 为约 500 行模糊窗口；夸克 `/file/search` 支持分页但适配器单次最多返回 100 行；返回分页默认 20、最多 100，`total` 与服务商数字并用；不写入本地网页搜索索引） |
 | `search_files` | 走目录遍历的文件名搜索（`depth` 控制层数，慢） |
-| `sweep_search_index` | 触发一轮索引扫描（默认用订阅名与 `target_dir` 末段生成的 ≤24 个关键词，也可传入 `keywords`；只选声明 `own.search` 的账号并受账号隔离约束；返回 `provider/accountId/keywords/asked/failed/found`） |
+| `sweep_search_index` | 触发一轮索引扫描（默认用订阅名与 `target_dir` 末段生成的 ≤24 个关键词，也可传入 `keywords`；只选声明 `own.search` 的账号并受账号隔离约束，百度与夸克均声明；返回 `provider/accountId/keywords/asked/failed/found`） |
 | `mkdir` / `rename` / `copy` / `remove` | 目录与文件操作（后三个要 `confirm`；`remove` 的 `confirm` 必须等于逗号连接的路径） |
 | `upload_local` / `get_upload_status` | 上传本地文件（仅 `UPLOAD_ROOTS` 之下）并轮询进度 |
 | `enqueue_download` | 把网盘路径排进下载队列（`confirm` = 逗号连接路径） |
@@ -210,8 +210,8 @@ set_subscription_filters { id: 12, filters: {...}, confirm: "12" }
 { "total": 508, "returned": 20, "offset": 0, "hasMore": true, "nextOffset": 20, "entries": [...] }
 ```
 
-`search_drive` 尤其是这样：百度 `/api/search` 忽略 page/num、一次回约 500 行，早先的实现会把整窗塞给调用方。
-现在默认一页 20（上限 100），`total` 仍报服务商的数字。
+`search_drive` 尤其是这样：百度 `/api/search` 忽略 page/num、一次回约 500 行，夸克适配器每次调用最多返回 100 行，早先的实现会把整窗塞给调用方。
+现在默认一页 20（上限 100），`total` 仍报服务商的数字；夸克若 `total` 大于 `returned`，说明还有未返回的结果。
 
 ## 9. 授权收窄示例（静态令牌与 OAuth 同一格式）
 

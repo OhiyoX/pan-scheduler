@@ -53,10 +53,10 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/search` | `q`、`provider`、`account`、`only=unrecorded`、`tab=index`；命中即写 `drive_index` 与 `drive_queries`，结果每页 50 条，按 MD5 → 保存路径 → 同名同大小 标注，约 500 行窗口打满会标记不完整 |
-| POST | `/search/sweep` | 用「订阅名 + 目标目录末段」跑一轮（最多 24 个关键词，跳过单字符与泛化容器名，串行 + 400ms 间隔），写索引与审计 |
+| GET | `/search` | `q`、`provider`、`account`、`only=unrecorded`、`tab=index`；命中即写 `drive_index` 与 `drive_queries`，结果每页 50 条，按 MD5 → 保存路径 → 同名同大小 标注；百度约 500 行窗口打满会标记不完整，夸克适配器单次最多返回 100 行 |
+| POST | `/search/sweep` | 用「订阅名 + 目标目录末段」跑一轮（最多 24 个关键词，跳过单字符与泛化容器名，串行 + 400ms 间隔），在首个声明 `own.search` 的健康账号上执行（百度与夸克均声明），写索引与审计 |
 
-搜索索引是**已发起查询的并集**，不是全盘扫描：百度 `/api/search` 是模糊单窗口（约 500 行）且忽略翻页；失败的查询记为失败而非 0 结果。完整说明（含目录建议索引与选择器缓存）：[SEARCH_AND_DIRECTORIES.md](SEARCH_AND_DIRECTORIES.md)（英文）。
+搜索索引是**已发起查询的并集**，不是全盘扫描：百度 `/api/search` 是模糊单窗口（约 500 行）且忽略翻页；夸克 `/file/search` 支持分页，但适配器单次最多返回 100 行；失败的查询记为失败而非 0 结果。完整说明（含目录选择器与限制）：[SEARCH_AND_DIRECTORIES.md](SEARCH_AND_DIRECTORIES.md)（英文）。
 
 ### 2.4 订阅
 
@@ -84,7 +84,7 @@
 | GET | `/accounts` | 账号列表（配额、最近检查、抽屉） |
 | POST | `/accounts` | 新增（`cookie` 原文只入加密列，不回显） |
 | POST | `/accounts/:id/cookie` | 更新 Cookie |
-| POST | `/api/v1/accounts/:id/check` | 调 `account.check` 刷新配额/状态（**目前只能手动触发**） |
+| POST | `/api/v1/accounts/:id/check` | 手动调 `account.check` 刷新配额/状态；后台账号检查器每 6 小时也会自动复检启用账号（停用账号跳过） |
 | POST | `/api/v1/accounts/qr` | 发起扫码登录 |
 | GET | `/api/v1/accounts/qr/:token` | 轮询扫码状态 |
 | GET | `/providers` · `/api/v1/providers` | 服务商与能力 |
