@@ -107,7 +107,7 @@ Four Docker services: `app` (core), `webdav`, `baidu-adapter`, `quark-adapter`. 
 ### MCP & AI agents
 
 - Endpoint: `POST /mcp` (Streamable HTTP), authenticated with a Bearer token.
-- **71 tools** cover providers/accounts, subscriptions and placement, runs, downloads, relays, files, shares, recycle bin, revisions, search, uploads, tokens? (administration stays in the UI/HTTP API), plus event tasks and wakers.
+- **71 tools** cover providers/accounts, subscriptions and placement, runs, downloads, relays, files, shares, recycle bin, revisions, search, uploads, event tasks and wakers. Token and user administration stays in the web UI / HTTP API.
 - **Static tokens** (`bp_…`): stored as SHA-256 only, roles `agent` / `admin`.
 - **OAuth 2.1 provider**: authorization code + PKCE S256, dynamic client registration, consent page, 1-hour access tokens, 30-day rotating refresh tokens. Metadata is published under `/.well-known/oauth-*`.
 - **Layered authorization**: each layer narrows the previous one (AND): user scope + tool policy + time window + account visibility; OAuth client and token layers can narrow further.
