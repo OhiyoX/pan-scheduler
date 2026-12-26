@@ -181,7 +181,7 @@ docker compose up -d --build --wait
 
 Open `http://localhost:5277` (or your HTTPS origin) and log in as `admin` with `ADMIN_PASSWORD`. Add a Baidu / Quark account with the browser extension (or QR login where supported), create a subscription, and optionally add a WebDAV credential.
 
-`deploy/install-nas.sh` is an optional opinionated remote installer for an SSH-accessible Docker host; read its header for required environment variables and dry-run mode. The Compose files, Dockerfiles and nginx WebDAV examples under `deploy/` are the source of truth.
+`deploy/install-nas.sh` is an optional opinionated remote installer for an SSH-accessible Docker host; read its header for required environment variables and dry-run mode. The Compose files, Dockerfiles and nginx WebDAV examples under `deploy/` are the source of truth. For the full environment reference, reverse-proxy examples, upgrades and rollback steps see **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
 ### Development & tests
 
@@ -216,6 +216,12 @@ Typical agent tasks: list failed runs and retry downloads, search a drive for a 
 
 ## Documentation
 
+- [docs/README.md](docs/README.md) — documentation index
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — runtime topology, components, workers, storage, subscription pipeline and adapters
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker Compose, `.env` reference, reverse proxy, browser extension, upgrades and rollbacks
+- [docs/OPERATIONS.md](docs/OPERATIONS.md) — health checks, automatic recovery, troubleshooting, backups, restore and audit verification
+- [docs/SECURITY.md](docs/SECURITY.md) — secret storage, authentication, MCP/OAuth permissions, WebDAV security, audit chain and hardening checklist
+- [docs/TESTING.md](docs/TESTING.md) — test suites, commands, coverage boundaries and manual verification
 - [docs/api-adapter.md](docs/api-adapter.md) — adapter HTTP contract and capability manifests
 - [docs/api-http.md](docs/api-http.md) — web routes, CSRF, auth, OAuth, uploads
 - [docs/api-mcp.md](docs/api-mcp.md) — 71 MCP tools, policies, time windows, account isolation
@@ -349,7 +355,7 @@ docker compose up -d --build --wait
 
 打开 `http://localhost:5277`（或你的 HTTPS origin），用 `ADMIN_PASSWORD` 以 `admin` 登录。用浏览器扩展填入 Cookie（或支持的二维码登录）添加百度 / 夸克账号，创建订阅，按需创建 WebDAV 凭据。
 
-`deploy/install-nas.sh` 是可选的自用 SSH 远程部署脚本；使用前先读文件头的环境变量说明，可先 `--dry-run`。`deploy/` 下的 Compose、Dockerfile 与 nginx WebDAV 示例是部署配置的真源。
+`deploy/install-nas.sh` 是可选的自用 SSH 远程部署脚本；使用前先读文件头的环境变量说明，可先 `--dry-run`。`deploy/` 下的 Compose、Dockerfile 与 nginx WebDAV 示例是部署配置的真源。完整环境变量、反向代理示例、升级与回滚步骤见 **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**。
 
 **开发与测试**
 
@@ -384,6 +390,12 @@ cd app/webdav && pip install -r requirements.txt && python3 -m unittest discover
 
 ### 文档索引
 
+- [docs/README.md](docs/README.md) — 文档总览
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 运行拓扑、组件、后台任务、存储、订阅流水线与适配器
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker Compose、环境变量、反向代理、浏览器扩展、升级与回滚
+- [docs/OPERATIONS.md](docs/OPERATIONS.md) — 健康检查、自动恢复、故障排查、备份恢复与审计校验
+- [docs/SECURITY.md](docs/SECURITY.md) — 密钥存储、登录认证、MCP/OAuth 权限、WebDAV 安全、审计链与加固清单
+- [docs/TESTING.md](docs/TESTING.md) — 测试套件、命令、覆盖边界与手工验证
 - [docs/api-adapter.md](docs/api-adapter.md) — 适配器协议与能力清单
 - [docs/api-http.md](docs/api-http.md) — 页面 / JSON 路由、CSRF、OAuth、上传
 - [docs/api-mcp.md](docs/api-mcp.md) — 71 个 MCP 工具、策略、时间窗、账号隔离

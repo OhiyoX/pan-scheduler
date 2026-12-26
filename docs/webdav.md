@@ -8,7 +8,7 @@
   `127.0.0.1:${WEBDAV_PORT:-5278}`；对外由边缘 nginx 发布 `<公网域名>/dav/`。
   边缘 nginx 在别的机器上时才用 `WEBDAV_BIND`（见 §3「发布地址」）：它是**私网地址**，
   这个端口永远不直接对公网开放。
-- 核心那半边在 [`src/web/routes/dav-internal.mjs`](../src/web/routes/dav-internal.mjs)：
+- 核心那半边在 [`src/web/routes/dav-internal.mjs`](../app/core/src/web/routes/dav-internal.mjs)：
   容器用共享令牌 `WEBDAV_INTERNAL_TOKEN` 调 `POST /internal/dav`，核心再翻成一次 `own.*` 适配器调用。
 - 部署接线：[`deploy/nginx-webdav.conf`](../deploy/nginx-webdav.conf)（443 上的 `/dav/`）、
   [`deploy/nginx-webdav-http.conf`](../deploy/nginx-webdav-http.conf)（80 全量 301 到 https）、

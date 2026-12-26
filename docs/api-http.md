@@ -3,8 +3,8 @@
 两个面：**页面**（服务端渲染，POST 后 303 + `?done=<code>`）与 **JSON API**（`/api/v1/*`，给脚本/前端）。
 另有 OAuth 2.1 端点（`/authorize`、`/token` 等）与 `/healthz`、`/version`、`/mcp`。
 
-- 所有 HTML 路由都在 [`src/web/routes/`](../src/web/routes)，注册顺序即匹配顺序（`match(path)` 命中即用）。
-- 反馈码表在 [`src/web/feedback.mjs`](../src/web/feedback.mjs)：`?done=` 只在表里有的才说人话，未知码记
+- 所有 HTML 路由都在 [`src/web/routes/`](../app/core/src/web/routes)，注册顺序即匹配顺序（`match(path)` 命中即用）。
+- 反馈码表在 [`src/web/feedback.mjs`](../app/core/src/web/feedback.mjs)：`?done=` 只在表里有的才说人话，未知码记
   `web.feedback_unknown` 并回中性文案（防止静默成功）。
 
 ---

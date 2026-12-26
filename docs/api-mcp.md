@@ -6,9 +6,9 @@
 - **OAuth 访问令牌**（`oa_...`）：客户端走 `/authorize` + `/token` 获取，1 小时有效；刷新令牌 30 天、严格轮换。
 
 每次调用写审计（`actor` = 令牌 label 或 `用户名@oauth:<client>`）；拒绝写 `mcp.deny` 并带原因。
-授权可收窄到「只允许这些工具」甚至「还要求参数匹配」，见 [`src/mcp/authorize.mjs`](../src/mcp/authorize.mjs)。
+授权可收窄到「只允许这些工具」甚至「还要求参数匹配」，见 [`src/mcp/authorize.mjs`](../app/core/src/mcp/authorize.mjs)。
 
-工具定义在 [`src/mcp/defs.mjs`](../src/mcp/defs.mjs) 与 [`src/mcp/server.mjs`](../src/mcp/server.mjs)，共 **71** 个。带 `confirm` 的工具是**破坏性/花钱**类，
+工具定义在 [`src/mcp/defs.mjs`](../app/core/src/mcp/defs.mjs) 与 [`src/mcp/server.mjs`](../app/core/src/mcp/server.mjs)，共 **71** 个。带 `confirm` 的工具是**破坏性/花钱**类，
 必须传 `confirm: true` 或 `confirm: "<精确值>"`（如逗号连接的路径/fs_id/分享 id），否则拒绝。
 
 命名约定：`list_*`/`get_*` 只读；`create_*`/`update_*`/`run_*` 改状态；`*_recycle`/`remove`/`rename`/`cancel_*`
