@@ -4,6 +4,10 @@ Pan Scheduler documentation is organised by task. Start with the root [README](.
 
 Some existing reference pages (HTTP routes, MCP tools, adapter contract, WebDAV, UI design system and release rules) are written in Simplified Chinese; the architecture, deployment, operations, security and testing guides are in English. Commands, identifiers and field names are the same in both.
 
+## Wiki
+
+A task-oriented mirror of these guides is published at the [GitHub Wiki](https://github.com/OhiyoX/pan-scheduler/wiki) (Home, Architecture, Deployment, Operations, Security, MCP and OAuth, WebDAV, Testing). Use the repository docs as the source of truth for code-level details; the wiki gives quick navigation and summaries.
+
 ## Getting started
 
 | Document | What it covers |

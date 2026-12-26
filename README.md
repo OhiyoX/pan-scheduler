@@ -217,6 +217,7 @@ Typical agent tasks: list failed runs and retry downloads, search a drive for a 
 ## Documentation
 
 - [docs/README.md](docs/README.md) — documentation index
+- [GitHub Wiki](https://github.com/OhiyoX/pan-scheduler/wiki) — task-oriented wiki: architecture, deployment, operations, security, MCP/OAuth, WebDAV and testing
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — runtime topology, components, workers, storage, subscription pipeline and adapters
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker Compose, `.env` reference, reverse proxy, browser extension, upgrades and rollbacks
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — health checks, automatic recovery, troubleshooting, backups, restore and audit verification
@@ -391,6 +392,7 @@ cd app/webdav && pip install -r requirements.txt && python3 -m unittest discover
 ### 文档索引
 
 - [docs/README.md](docs/README.md) — 文档总览
+- [GitHub Wiki](https://github.com/OhiyoX/pan-scheduler/wiki) — 任务导向 Wiki：架构、部署、运维、安全、MCP/OAuth、WebDAV 与测试
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 运行拓扑、组件、后台任务、存储、订阅流水线与适配器
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker Compose、环境变量、反向代理、浏览器扩展、升级与回滚
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — 健康检查、自动恢复、故障排查、备份恢复与审计校验
