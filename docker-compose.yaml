@@ -1,0 +1,211 @@
+name: pan-scheduler
+
+services:
+  app:
+    build:
+      # One build context per deployable unit, each Dockerfile in deploy/: the
+      # image carries dependencies only, the unit's code is mounted below.
+      context: ./app/core
+      dockerfile: ../../deploy/Dockerfile.core
+    image: pan-scheduler-app:v1
+    restart: unless-stopped
+    user: "1002:10"
+    ports:
+      - "5277:5277"
+    env_file: .env
+    environment:
+      # Same keys as .env.example; .env wins, the defaults below apply otherwise.
+      TZ: "${TZ:-Asia/Shanghai}"
+      NODE_ENV: production
+      HOME: /data
+      DATA_DIR: /data
+      DOWNLOAD_ROOT: /downloads
+      PROVIDERS: "${PROVIDERS:-baidu,quark}"
+      # 1 when the hub sits behind a loopback reverse proxy (public edge nginx):
+      # x-forwarded-for/proto then describe the real client.
+      TRUST_PROXY: "${TRUST_PROXY:-0}"
+      # Who this build is. The image no longer pins the code, so the commit is
+      # written into .env by deploy/install-nas.sh and read here at runtime.
+      GIT_COMMIT: "${RELEASE_COMMIT:-}"
+      BUILD_TIME_MS: "${RELEASE_BUILD_TIME:-}"
+      BAIDU_ADAPTER_URL: "${BAIDU_ADAPTER_URL:-http://baidu-adapter:8099}"
+      QUARK_ADAPTER_URL: "${QUARK_ADAPTER_URL:-http://quark-adapter:8099}"
+    volumes:
+      - ./data:/data
+      - "${DOWNLOADS_HOST_PATH:-/srv/pan-scheduler/downloads}:/downloads"
+      # The running code, not a copy of it: editing app/core/src and restarting
+      # the container is the deploy step. Read-only so the process cannot rewrite
+      # what it is executing.
+      - ./app/core/src:/app/src:ro
+      - ./app/core/scripts:/app/scripts:ro
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5277/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    # Failure isolation: the core must start even when one adapter cannot. It
+    # reports per-provider health itself, and the install script's --wait still
+    # gates the deploy on every service healthcheck.
+    depends_on:
+      baidu-adapter:
+        condition: service_started
+      quark-adapter:
+        condition: service_started
+
+  webdav:
+    build:
+      # One build context per deployable unit, each Dockerfile in deploy/.
+      context: ./app/webdav
+      dockerfile: ../../deploy/Dockerfile.webdav
+    image: pan-scheduler-webdav:v1
+    restart: unless-stopped
+    user: "1002:10"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      DAV_CORE_URL: "http://app:5277"
+      DAV_INTERNAL_TOKEN: "${WEBDAV_INTERNAL_TOKEN:?WEBDAV_INTERNAL_TOKEN is required}"
+      DAV_USERS_FILE: "/data/webdav/users.json"
+      DAV_SPOOL: "/spool/webdav"
+      DAV_PORT: "8080"
+      # 7 h. The core allows one transfer to run for 6 h
+      # (WEBDAV_TRANSFER_TIMEOUT_MS), so this HTTP client must outwait that cap
+      # or a legal large upload/download fails as 502 right at the limit.
+      DAV_CORE_TIMEOUT: "25200"
+      # One PUT body: 2 GiB by default, the same number as UPLOAD_MAX_BYTES.
+      # The provider refuses a larger body with 413 before the spool fills up.
+      DAV_MAX_UPLOAD_BYTES: "${DAV_MAX_UPLOAD_BYTES:-2147483648}"
+      # LAN debugging only: 1 lets Basic Auth run over plain http from a private
+      # client. Public traffic must stay https (deploy/nginx-webdav.conf).
+      WEBDAV_ALLOW_HTTP: "${WEBDAV_ALLOW_HTTP:-0}"
+    volumes:
+      # The gateway's own code, mounted rather than copied.
+      - ./app/webdav:/app:ro
+      # The derived credentials file is read-only here; the core owns it.
+      - ./data:/data:ro
+      # PUT spool: the core and the adapters see the same directory as
+      # /data/tmp and /uploads respectively.
+      - ./data/tmp:/spool
+      # GET staging: the core writes a fetched file to /downloads/.webdav and
+      # hands this container its path. /downloads itself stays read-only; only
+      # the .webdav subtree is writable, so the 1 h fetch timer can delete its
+      # own staging files and nothing else. deploy/install-nas.sh creates the
+      # host directory and gives it to 1002:10 before the container starts.
+      - "${DOWNLOADS_HOST_PATH:-/srv/pan-scheduler/downloads}:/downloads:ro"
+      - "${DOWNLOADS_HOST_PATH:-/srv/pan-scheduler/downloads}/.webdav:/downloads/.webdav:rw"
+    ports:
+      # Loopback by default: the edge nginx on this host publishes /dav/ and
+      # nothing else. WEBDAV_BIND=<the NAS LAN address> only when the edge nginx
+      # runs on another host (see .env.example); this port is never published to
+      # the internet.
+      - "${WEBDAV_BIND:-127.0.0.1}:${WEBDAV_PORT:-5278}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      app:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1',8080),3); s.close()"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  baidu-adapter:
+    build:
+      # One build context per deployable unit, each Dockerfile in deploy/.
+      context: ./app/adapters/baidu
+      dockerfile: ../../../deploy/Dockerfile.baidu-adapter
+    image: pan-scheduler-baidu-adapter:v1
+    restart: unless-stopped
+    user: "1002:10"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      ADAPTER_TOKEN: "${BAIDU_ADAPTER_TOKEN:?BAIDU_ADAPTER_TOKEN is required}"
+    volumes:
+      # The adapter's package, mounted at the import path.
+      - ./app/adapters/baidu/adapter_baidu:/app/adapter_baidu:ro
+      # Relay staging and native downloads both live under /downloads.
+      - "${DOWNLOADS_HOST_PATH:-/srv/pan-scheduler/downloads}:/downloads"
+      # Core upload temp dir, read-only for own.upload.
+      - ./data/tmp:/uploads:ro
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  quark-adapter:
+    build:
+      # One build context per deployable unit, each Dockerfile in deploy/.
+      context: ./app/adapters/quark
+      dockerfile: ../../../deploy/Dockerfile.quark-adapter
+    image: pan-scheduler-quark-adapter:v1
+    restart: unless-stopped
+    user: "1002:10"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      HOME: /tmp
+      ADAPTER_TOKEN: "${QUARK_ADAPTER_TOKEN:?QUARK_ADAPTER_TOKEN is required}"
+    volumes:
+      # The adapter's package, mounted at the import path.
+      - ./app/adapters/quark/adapter_quark:/app/adapter_quark:ro
+      - "${DOWNLOADS_HOST_PATH:-/srv/pan-scheduler/downloads}:/downloads"
+      - ./data/tmp:/uploads:ro
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s

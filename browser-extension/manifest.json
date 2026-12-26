@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "网盘调度器 Cookie 助手",
+  "version": "0.1.0",
+  "description": "从已登录的百度网盘/夸克网盘读取 Cookie，复制或填入 pan-scheduler 账号表单。",
+  "permissions": ["cookies", "tabs", "scripting", "storage", "clipboardWrite"],
+  "host_permissions": [
+    "*://*.baidu.com/*",
+    "*://*.quark.cn/*",
+    "http://localhost/*",
+    "https://localhost/*",
+    "http://127.0.0.1/*",
+    "https://127.0.0.1/*"
+  ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "action": {
+    "default_title": "网盘调度器 Cookie 助手",
+    "default_popup": "popup.html"
+  }
+}

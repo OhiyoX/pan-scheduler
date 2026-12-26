@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Same uid/gid the other images and docker-compose.yaml use; the image is also
+# safe to run directly without compose.
+USER 1002:10
+
+# app.py and its modules are a read-only bind mount of app/webdav/.
+EXPOSE 8080
+CMD ["python", "app.py"]

@@ -1,0 +1,12 @@
+-- The file's own timestamp, from the provider.
+--
+-- The detail page had a 时间 column fed by first_seen_at, which answers "when
+-- did we first notice this file" — useful, but not what a杂志 back catalogue
+-- makes obvious: a whole year of back issues imported in one run all showed the
+-- same minute. Both adapters already hand mtime/size over on every listing, so
+-- the column can show the file's real date and keep first_seen_at for the
+-- "新增" badge, which is a different question.
+--
+-- NULL means the provider did not say. 0 is never stored: a zero dates to 1970
+-- and would sort first in any ascending order.
+ALTER TABLE items ADD COLUMN mtime INTEGER;

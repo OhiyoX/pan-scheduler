@@ -1,0 +1,5 @@
+# Only requirements.txt is copied; keep the suite and caches out of the context.
+tests
+__pycache__
+*.pyc
+.pytest_cache

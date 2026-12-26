@@ -1,0 +1,39 @@
+# Secrets / local credentials — never committed
+.env
+cookies.txt
+*.cookies
+
+# Runtime data (SQLite hub, adapter homes, uploads, downloads)
+/data/
+/log/
+*.log
+
+# Node
+node_modules
+npm-debug.log*
+yarn-error.log*
+dist/
+build/
+
+# Python (adapters)
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+
+# Agent / editor local state
+.omc/
+.serena/
+.spec-workflow/
+.claude/
+.playwright-mcp/
+.cursor/
+.vscode/
+.idea/
+
+# Prefetched binaries (uploaded by deploy/install-nas.sh, not committed)
+vendor/
+
+# Our own task drafts
+scratch/

@@ -1,0 +1,902 @@
+/* ============================================================
+   Pan Scheduler — UI
+   Design system ported 1:1 from docs/ui-proto:
+   4px grid · spacing 4/8/12/16/24/32 · type 13/14/16/20
+   weights 400/600 · headers 52px · data-theme dark/light.
+   Refreshed 2026-12-24: shape/shadow ladder, motion tokens, native dialog,
+   sortable buttons, coarse touch targets. 2026-12-25: Clean Slate palette
+   (clean-white light / neutral graphite dark) and compact mobile top bar.
+   2026-12-26: square inset row focus; single tint and shared transition for sticky cells.
+
+   CSP note: the stylesheet is served with `style-src 'self'`, so
+   inline `style` attributes never apply. Everything that needs a
+   variable width uses a `w-<n>` class instead.
+   ============================================================ */
+/* Table row tint is registered as a color so the row transition interpolates
+   the inherited value for the sticky cell at the same speed as the row. */
+@property --row-tint{syntax:"<color>";inherits:true;initial-value:transparent}
+:root{
+  /* No Inter here: we do not ship it, and on a machine that has a partial
+     local "Inter" (or a registry alias for it) Chrome can substitute a
+     serif face for the first name in the list. Only faces that are
+     either shipped or guaranteed CJK sans belong in this stack. */
+  --col-base: auto;
+  --font: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  /* §4.1.1: none of the Latin mono faces carry CJK, so without a CJK
+     destination Chrome falls back to 宋体 (serif) for Chinese in a mono
+     context. The CJK faces before `monospace` are all sans. */
+  /* Consolas first: it ships with every Windows, so a mono cell can never fall
+     through to the browser's own monospace default -- Courier New on Windows,
+     whose slab look is what 链接/提取码 were showing. `ui-monospace` is out:
+     Chrome on Windows does not know it, and an unrecognised family in the middle
+     of a stack only buys confusion. The CJK faces still come before `monospace`. */
+  --mono: Consolas, "Cascadia Mono", "JetBrains Mono", "SF Mono", Menlo, "Liberation Mono", "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Microsoft YaHei", monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px;
+  --hh:52px; --item:32px; --r:8px; --r2:12px; --r3:16px;
+  --dur-1:120ms; --dur-2:180ms; --dur-3:240ms; --dur-4:320ms;
+  --ease:cubic-bezier(.22,.8,.28,1);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --ease-in-out:cubic-bezier(.65,0,.35,1);
+}
+/* dark is the default; light is selected by the OS preference until the
+   operator picks one explicitly (the toggle writes data-theme). */
+:root,[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#101318; --side:#101318; --pane:#14171d; --elev:#1b1f27; --field:#191c23;
+  --line:#23272f; --line2:#2e333d;
+  --hover:rgba(255,255,255,.035); --sel:rgba(255,255,255,.065);
+  --tx:#e6e8eb; --tx2:#a0a6b0; --tx3:#8b95a3; --tx4:#5c646f;
+  --accent:#3a84ee; --accent-tx:#82c4ff; --accent-bg:rgba(58,132,238,.14);
+  --accent-fill:#2f6fe4; --accent-fill-hover:#255fd0; --focus:#82c4ff;
+  --ok:#4cc38a; --ok-bg:rgba(76,195,138,.12);
+  --amber:#ffb454; --amber-bg:rgba(255,180,84,.12);
+  --danger:#f07070; --danger-bg:rgba(240,112,112,.10); --danger-fill:#c93b3b;
+  --shadow:0 16px 48px rgba(0,0,0,.5),0 4px 12px rgba(0,0,0,.28),0 0 0 1px var(--line2);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.35),0 0 0 1px var(--line);
+  --scrim:rgba(0,0,0,.55);
+}
+[data-theme=light]{
+  color-scheme:light;
+  --bg:#f7f7f8; --side:#f7f7f8; --pane:#ffffff; --elev:#ffffff; --field:#f4f4f5;
+  --line:#ececee; --line2:#dfdfe3;
+  --hover:rgba(0,0,0,.03); --sel:rgba(0,0,0,.055);
+  --tx:#17181b; --tx2:#5c6068; --tx3:#68707d; --tx4:#b9bdc5;
+  --accent:#2f74e0; --accent-tx:#1d5fc9; --accent-bg:rgba(47,116,224,.10);
+  --accent-fill:#2f6fe4; --accent-fill-hover:#255fd0; --focus:#2f6fe4;
+  --ok:#0f7b63; --ok-bg:rgba(15,123,99,.10);
+  --amber:#9a5800; --amber-bg:rgba(180,110,5,.11);
+  --danger:#b42323; --danger-bg:rgba(180,35,35,.07); --danger-fill:#b42323;
+  --shadow:0 16px 48px rgba(0,0,0,.14),0 4px 12px rgba(0,0,0,.06),0 0 0 1px var(--line2);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.05),0 0 0 1px var(--line);
+  --scrim:rgba(20,20,25,.32);
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme]){
+    color-scheme:light;
+    --bg:#f7f7f8; --side:#f7f7f8; --pane:#ffffff; --elev:#ffffff; --field:#f4f4f5;
+    --line:#ececee; --line2:#dfdfe3;
+    --hover:rgba(0,0,0,.03); --sel:rgba(0,0,0,.055);
+    --tx:#17181b; --tx2:#5c6068; --tx3:#68707d; --tx4:#b9bdc5;
+    --accent:#2f74e0; --accent-tx:#1d5fc9; --accent-bg:rgba(47,116,224,.10);
+    --accent-fill:#2f6fe4; --accent-fill-hover:#255fd0; --focus:#2f6fe4;
+    --ok:#0f7b63; --ok-bg:rgba(15,123,99,.10);
+    --amber:#9a5800; --amber-bg:rgba(180,110,5,.11);
+    --danger:#b42323; --danger-bg:rgba(180,35,35,.07); --danger-fill:#b42323;
+    --shadow:0 16px 48px rgba(0,0,0,.14),0 4px 12px rgba(0,0,0,.06),0 0 0 1px var(--line2);
+    --shadow-sm:0 1px 2px rgba(0,0,0,.05),0 0 0 1px var(--line);
+    --scrim:rgba(20,20,25,.32);
+  }
+}
+*{box-sizing:border-box}
+/* `hidden` is a UA rule (`display:none`), and any author `display` on the same
+   element wins over it -- that is how a hidden `.seg` (inline-flex) or `.fld`
+   (flex) kept painting. One rule makes the attribute authoritative everywhere:
+   the add-account tabs for a single-method provider, the native-mode staging
+   field, the upload error paragraph, filtered cards. */
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:400 14px/20px var(--font);-webkit-font-smoothing:antialiased}
+html{-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+a{color:var(--accent-tx);text-decoration:none}
+a,button,summary,label{touch-action:manipulation}
+a:hover{text-decoration:underline}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+svg.i.xs{width:12px;height:12px}
+svg.logo{width:20px;height:20px;flex:none}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.scroll{overflow:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.muted{color:var(--tx3)} .tx2{color:var(--tx2)} .small{font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:13px}
+.path{font-family:var(--mono);font-size:13px;color:var(--tx2);word-break:break-all}
+.grow{flex:1}
+.nowrap{white-space:nowrap}
+.ell{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A <code>/<pre>/<samp> carries the browser's own `font-family: monospace` from
+   the UA stylesheet, which our `--mono` never reaches: on Windows that generic
+   is Courier New, so the 标识 column (a <code>) rendered in a slab face while
+   every other mono cell was fine. Give the monospace elements the same stack. */
+code,samp,pre{font-family:var(--mono)}
+kbd{font:400 13px/16px var(--mono);color:var(--tx3);border:1px solid var(--line2);border-radius:4px;padding:0 4px;min-width:20px;text-align:center;display:inline-block}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+[data-quiet-focus]:focus-visible{outline:none}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tx3);flex:none}
+.dot.ok{background:var(--ok)} .dot.amber{background:var(--amber)} .dot.danger{background:var(--danger)} .dot.acc{background:var(--accent)}
+.skip-link{position:absolute;left:-9999px;top:0;background:var(--elev);padding:8px 12px;z-index:80;border-radius:var(--r)}
+.skip-link:focus{left:8px;top:8px}
+
+/* ---- shell ---- */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);height:100vh;height:100dvh}
+.side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.main{background:var(--bg);display:flex;flex-direction:column;min-height:0;min-width:0}
+.bar{height:var(--hh);flex:none;display:flex;align-items:center;gap:var(--s2);padding:0 var(--s6);border-bottom:1px solid var(--line);background:var(--pane)}
+.bar h1{margin:0;font-size:16px;line-height:24px;font-weight:600;display:flex;align-items:baseline;gap:var(--s2);min-width:0;white-space:nowrap}
+.bar h1 .ttl{min-width:0}
+.bar h1 .cnt{flex:none}
+.bar h1 .crumbp{color:var(--tx3);font-weight:400}
+.bar h1 .crumbp:hover{color:var(--tx);text-decoration:none}
+.bar .cnt{font-size:13px;color:var(--tx3);font-weight:400;line-height:18px;padding:1px 6px;border-radius:999px;background:var(--field);border:1px solid var(--line)}
+.bar-actions{display:flex;align-items:center;gap:var(--s2);margin-left:auto;flex:none;flex-wrap:nowrap}
+.bar-actions>form{display:flex;align-items:center;gap:var(--s2)}
+.ibtn{width:28px;height:28px;border-radius:var(--r);display:grid;place-items:center;color:var(--tx3);flex:none;transition:background var(--dur-1),color var(--dur-1),transform var(--dur-1)}
+.ibtn:hover{background:var(--hover);color:var(--tx)}
+.ibtn:disabled{opacity:.4;cursor:not-allowed}
+.brand{gap:var(--s2);padding:0 var(--s4);border-bottom:1px solid var(--line)}
+a.brand:hover{text-decoration:none}
+.brand .brand-name{font-size:14px;font-weight:600;color:var(--tx)}
+.brand .brand-tag{font-size:13px;color:var(--tx3)}
+.side-body{flex:1;min-height:0;padding:var(--s2)}
+.ni{display:flex;align-items:center;gap:var(--s2);width:100%;height:var(--item);padding:0 var(--s2);border-radius:var(--r);color:var(--tx2);font-size:13px;transition:background var(--dur-1),color var(--dur-1),transform var(--dur-1)}
+.ni:hover{background:var(--hover);color:var(--tx);text-decoration:none}
+.ni.on{background:var(--sel);color:var(--tx)}
+.side .ni.on{position:relative}
+.side .ni.on::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2px;border-radius:2px;background:var(--accent)}
+.ni .i{color:var(--tx3)} .ni.on .i{color:var(--accent-tx)}
+.ni .lbl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni .cnt{font-size:13px;color:var(--tx3);font-variant-numeric:tabular-nums}
+.ni.is-disabled{color:var(--tx3);cursor:not-allowed}
+.ni.is-disabled:hover{background:none;color:var(--tx3)}
+.sec-h{display:flex;align-items:center;height:var(--item);padding:0 var(--s2);margin-top:var(--s3);font-size:13px;color:var(--tx3)}
+.side-foot{height:var(--hh);border-top:1px solid var(--line);padding:0 var(--s2);display:flex;align-items:center;gap:var(--s1)}
+.ver{font:400 13px/16px var(--mono);color:var(--tx3);padding:0 var(--s2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.signout{display:contents}
+.content{flex:1;min-height:0;background:var(--bg)}
+.page{max-width:1120px;margin:0 auto;padding:var(--s6)}
+.page.wide{max-width:1280px}
+.page.narrow{max-width:760px}
+.lede{color:var(--tx2);font-size:13px;margin:0 0 var(--s4)}
+
+/* ---- buttons ---- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 var(--s3);border-radius:var(--r);border:1px solid var(--line2);background:var(--elev);color:var(--tx);font-size:13px;white-space:nowrap;transition:background var(--dur-1),border-color var(--dur-1),color var(--dur-1),transform var(--dur-1)}
+.btn:hover{background:var(--hover);border-color:var(--tx4);text-decoration:none}
+.btn.sm{height:28px;padding:0 var(--s2)}
+.btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--accent-fill-hover);border-color:var(--accent-fill-hover)}
+.btn.ghost{border-color:transparent;background:none;color:var(--tx2)}
+.btn.ghost:hover{background:var(--hover);color:var(--tx)}
+.btn.danger-o{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,transparent);background:none}
+.btn.danger-o:hover{background:var(--danger-bg)}
+.btn.danger{background:var(--danger-fill);border-color:var(--danger-fill);color:#fff;font-weight:600}
+.btn.danger:hover{background:color-mix(in srgb,var(--danger-fill) 88%,#000);border-color:color-mix(in srgb,var(--danger-fill) 88%,#000)}
+.btn:disabled,.btn.is-disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn.is-busy:disabled,.btn.is-busy.is-disabled{opacity:1;cursor:progress}
+.btn .i{width:14px;height:14px}
+/* Busy keeps the label and the button box; a spinner replaces the icon. */
+.is-busy{position:relative;cursor:progress}
+.is-busy>.i{visibility:hidden}
+.is-busy::before{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;pointer-events:none}
+.btn.is-busy::before{left:calc(var(--s3) + 7px)}
+.btn.sm.is-busy::before{left:calc(var(--s2) + 7px)}
+.ibtn.is-busy::before{left:50%}
+/* Label-only buttons put the spinner inline before the label. The busy padding
+   shrinks by exactly the spinner + gap, so the button box never changes size. */
+.btn.is-busy:not(:has(>.i)){gap:4px;padding:0 6px}
+.btn.sm.is-busy:not(:has(>.i)){gap:2px;padding:0 4px}
+.btn.is-busy:not(:has(>.i))::before{position:static;width:8px;height:8px;margin:0;border-width:1.5px;flex:none}
+.btn.sm.is-busy:not(:has(>.i))::before{width:6px;height:6px;margin:0;border-width:1.5px;flex:none}
+[data-copied="1"]{color:var(--ok)}
+.is-copied{color:var(--ok)}
+[data-copied="1"] .i,.is-copied .i,.menu .mi[data-copied="1"],.menu .mi[data-copied="1"] .i{color:var(--ok)}
+
+/* ---- chips / badges ---- */
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--tx2);white-space:nowrap}
+.st.ok{color:var(--tx)} .st.ok .dot{background:var(--ok)}
+.st.amber .dot{background:var(--amber)} .st.danger{color:var(--danger)} .st.danger .dot{background:var(--danger)}
+.st.off .dot{background:var(--tx4)}
+.tag{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px;background:var(--sel);color:var(--tx2);font-size:13px;line-height:20px;white-space:nowrap}
+.tag.acc{background:var(--accent-bg);color:var(--accent-tx)}
+.tag.amber{background:var(--amber-bg);color:var(--amber)}
+.tag.danger{background:var(--danger-bg);color:var(--danger)}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.kind{font-size:13px;color:var(--tx3);border:1px solid var(--line2);border-radius:4px;padding:0 5px;line-height:18px;white-space:nowrap}
+
+/* ---- toolbar / inputs ---- */
+.toolbar{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3);flex-wrap:wrap}
+.search{display:flex;align-items:center;gap:var(--s2);height:32px;padding:0 var(--s2);border:1px solid var(--line2);border-radius:var(--r);background:var(--field);color:var(--tx3);min-width:240px;transition:border-color var(--dur-1),box-shadow var(--dur-1)}
+.search input{border:0;background:none;outline:0;flex:1;min-width:0;font-size:13px;color:var(--tx)}
+.search:focus-within{border-color:var(--accent);outline:3px solid color-mix(in srgb,var(--focus) 30%,transparent);outline-offset:0}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r);padding:2px;gap:2px;background:var(--field)}
+.seg button,.seg a{height:26px;padding:0 10px;border-radius:4px;font-size:13px;color:var(--tx2);white-space:nowrap;display:inline-flex;align-items:center}
+.seg button:hover,.seg a:hover{color:var(--tx);text-decoration:none}
+.seg button.on,.seg a.on{background:var(--elev);color:var(--tx);box-shadow:var(--shadow-sm)}
+.seg .n{color:var(--tx3);margin-left:4px;font-variant-numeric:tabular-nums}
+/* A subscription name is a content title, so the picker gets one fixed width
+   instead of a chip per subscription that grows the toolbar forever. */
+/* The picker is a control, not filler. Its form is pinned to the control width
+   and the select fills it: otherwise the form sizes to the selected option
+   (86px) while the select keeps its widest option (260px), paints outside its
+   own box and drags the page sideways. Measured live: page 174px too wide. */
+.subpick{display:flex;align-items:center;gap:var(--s2);width:260px;max-width:100%;flex:0 0 auto}
+/* A <select> here ignores percentage widths and keeps its intrinsic one, so
+   the width is absolute and matches the form. Both are capped on phones. */
+.subpick .sel.sm{width:260px;max-width:260px;text-overflow:ellipsis}
+/* Native select popups cannot be styled, so select.sel is upgraded to a button
+   plus a panel that uses the app's own type and spacing. The select stays in the
+   form, only visually hidden, so the value still submits and a JavaScript-less
+   page keeps the native control. */
+.pick{position:relative;min-width:0}
+.pick > select{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.pick-btn{display:flex;align-items:center;gap:var(--s2);width:100%;height:32px;padding:0 var(--s2);border:1px solid var(--line2);border-radius:var(--r);background:var(--field);color:var(--tx);font-size:14px;text-align:left;transition:border-color var(--dur-1),background var(--dur-1)}
+.pick-btn::after{content:"";margin-left:auto;flex:none;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--tx3)}
+.pick-btn:hover{border-color:var(--line2);background:var(--elev)}
+.pick-btn.on,.pick-btn:focus-visible{border-color:var(--accent);outline:3px solid color-mix(in srgb,var(--focus) 30%,transparent);outline-offset:0}
+.pick.sm .pick-btn{height:28px;font-size:13px}
+.pick-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);max-height:288px;overflow:auto;background:var(--elev);border-radius:var(--r2);box-shadow:var(--shadow);padding:var(--s1);z-index:45}
+.pick-panel .mi{display:flex;align-items:center;gap:var(--s2);width:100%;height:32px;padding:0 var(--s2);border-radius:4px;font-size:13px;color:var(--tx);text-align:left}
+.pick-panel .mi:hover,.pick-panel .mi:focus,.pick-panel .mi.kb{background:var(--hover)}
+.pick-panel .mi.on{background:var(--hover);font-weight:600}
+.pick-panel .mi .ell{min-width:0}
+.pick-panel .none{color:var(--tx3);font-size:13px;padding:var(--s2)}
+/* Counts live in a gutter of their own so a tab read 全部 4 never becomes a
+   different width when it reads 全部 70 (that reflowed the whole toolbar). */
+.seg .n,.ni .n,.tab .n{min-width:2.5ch;display:inline-block;text-align:right}
+.tbl{min-width:100%}
+.inp,.sel{height:32px;border:1px solid var(--line2);border-radius:var(--r);background:var(--field);padding:0 var(--s2);font-size:14px;outline:0;color:var(--tx);min-width:0;width:100%;transition:border-color var(--dur-1),box-shadow var(--dur-1)}
+.inp:focus,.sel:focus{border-color:var(--accent);outline:3px solid color-mix(in srgb,var(--focus) 30%,transparent);outline-offset:0}
+.inp::placeholder{color:var(--tx3);font-style:italic}
+select.sel,select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--tx3) 50%),linear-gradient(135deg,var(--tx3) 50%,transparent 50%);background-position:calc(100% - 14px) calc(50% - 2px),calc(100% - 10px) calc(50% - 2px);background-size:4px 4px;background-repeat:no-repeat;padding-right:28px}
+.sel.sm,.inp.sm{height:28px;font-size:13px;width:auto}
+textarea.inp{height:auto;padding:8px var(--s2);line-height:20px;resize:vertical;font-family:var(--mono);font-size:13px}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+/* A form row of labelled fields lines up on the controls, not on the labels;
+   the growing field takes the leftover width and wraps on a narrow pane. */
+.row.end{align-items:flex-end}
+.fld.wide{flex:1 1 320px}
+/* 同一行的范围选择器给固定宽度：两个框一样宽，而不是各自贴着内容。
+   宽度必须给在 .fld 上：只给 select 的话标签盒仍是内容宽，下一列会压上来。 */
+.fld.scope{flex:0 0 140px}
+.fld.scope .sel{width:100%}
+.fld > label,.fld > .l{font-size:13px;color:var(--tx2);display:flex;gap:6px;align-items:baseline}
+.fld small,.sub{font:400 13px/16px var(--mono);color:var(--tx4)}
+.help{font-size:13px;color:var(--tx3);line-height:18px}
+.help.warn{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3) var(--s4)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3) var(--s4)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3) var(--s4)}
+.field-wide{grid-column:1/-1}
+.field-hint{font-size:13px;color:var(--tx3);margin:0;line-height:18px}
+.field-error{color:var(--danger);font-size:13px;margin:0}
+.form-error{color:var(--danger);font-size:13px;margin:0 0 var(--s3);display:flex;gap:var(--s2);align-items:center}
+.form-actions{display:flex;gap:var(--s2);margin-top:var(--s4);flex-wrap:wrap}
+.chk{display:flex;align-items:flex-start;gap:var(--s2);padding:6px var(--s2);border-radius:var(--r);cursor:pointer;font-size:14px}
+.chk:hover{background:var(--hover)}
+.chk input{margin:2px 0 0;accent-color:var(--accent);width:16px;height:16px;flex:none}
+.checkbox{display:flex;align-items:flex-start;gap:var(--s2);padding:6px var(--s2);border-radius:var(--r);font-size:14px;color:var(--tx2)}
+.checkbox input{accent-color:var(--accent);width:16px;height:16px;margin:2px 0 0;flex:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.switch{position:relative;width:32px;height:18px;border-radius:9px;background:var(--line2);flex:none;transition:background var(--dur-1) var(--ease);cursor:pointer;border:0}
+.switch::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform var(--dur-1) var(--ease-out)}
+.switch.on{background:var(--accent)} .switch.on::after{transform:translateX(14px)}
+
+/* ---- cards / sections ---- */
+.card{border:1px solid var(--line);border-radius:var(--r2);background:var(--pane);box-shadow:var(--shadow-sm)}
+.panel{border:1px solid var(--line);border-radius:var(--r2);background:var(--pane);padding:var(--s4);margin-bottom:var(--s4)}
+.panel > h2{margin:0 0 var(--s3);font-size:14px;font-weight:600}
+.panel-narrow{max-width:640px}
+.sect{margin-top:var(--s8)}
+.sect:first-child{margin-top:0}
+.sect-h{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3);min-height:28px}
+.sect-h h2{margin:0;font-size:14px;font-weight:600}
+.sect-h .muted{font-size:13px}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);border:1px solid var(--line);border-radius:var(--r2)}
+.kv > div{padding:10px var(--s3);border-top:1px solid var(--line);min-width:0;font-size:14px;overflow-wrap:anywhere}
+.kv > div:nth-child(-n+2){border-top:0}
+.kv > .k{color:var(--tx3);font-size:13px}
+.banner{display:flex;gap:var(--s2);align-items:flex-start;padding:10px var(--s3);border-radius:var(--r2);font-size:13px;line-height:18px;border:1px solid var(--line);background:var(--field);color:var(--tx2);margin-bottom:var(--s4)}
+.banner .i{margin-top:1px}
+.banner.amber{border-color:color-mix(in srgb,var(--amber) 35%,transparent);background:var(--amber-bg);color:var(--tx)}
+.banner.amber .i{color:var(--amber)}
+.banner.danger{border-color:color-mix(in srgb,var(--danger) 35%,transparent);background:var(--danger-bg);color:var(--tx)}
+.banner.danger .i{color:var(--danger)}
+.banner.acc .i{color:var(--accent-tx)}
+.banner.info{border-color:color-mix(in srgb,var(--accent) 35%,transparent);background:var(--accent-bg);color:var(--tx)}
+.banner.info .i{color:var(--accent-tx)}
+.banner b{font-weight:600}
+.banner a{font-weight:600}
+
+/* ---- table ---- */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px}
+/* A widened column set can exceed the container; scroll instead of clipping. */
+/* overflow-x was `hidden`, so a table wider than its column (a dragged header,
+   a long path, a narrow window) was silently clipped instead of scrolling.
+   The wrapper is the scroller: x auto, y hidden so its height stays the
+   table height. */
+.tw{min-width:0;max-width:100%;border:1px solid var(--line);border-radius:var(--r2);background:var(--pane);box-shadow:var(--shadow-sm);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+.tbl th,.tbl td{font-family:var(--font)}
+.tbl.cols-sized thead th{width:var(--col-base)}
+/* …and the default belongs here, so the stylesheet stands on its own: app.js
+   overwrites --col-base on every header once the table has been sized. */
+.tbl th:has(.colrs){padding-inline-end:calc(var(--s3) + 8px)}
+.tbl th{position:relative;height:36px;text-align:left;font-weight:400;font-size:13px;color:var(--tx3);padding:0 var(--s3);border-bottom:1px solid var(--line);background:var(--field);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The grip stays inside its header edge so it scrolls with the table. */
+.tbl .colrs{position:absolute;top:0;right:0;width:12px;height:100%;cursor:col-resize;z-index:2;touch-action:none}
+.tbl .colrs::after{content:"";position:absolute;inset-block:28%;inset-inline-end:5px;width:1px;background:var(--line2)}
+.tbl .colrs:hover,.tbl .colrs:focus-visible,.tbl .colrs.drag{outline:none}
+.tbl .colrs:is(:hover,:focus-visible,.drag)::after{background:var(--accent)}
+body.col-dragging{cursor:col-resize;user-select:none}
+body.col-dragging .tbl tbody{pointer-events:none}
+.tbl td{padding:10px var(--s3);border-bottom:1px solid var(--line);vertical-align:middle;min-width:0;overflow:hidden}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr{background-color:var(--row-tint,transparent);transition:--row-tint .1s}
+.tbl tbody tr.click{cursor:pointer}
+.tbl tbody tr:hover{--row-tint:var(--hover)}
+.tbl tbody tr.click:hover td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+.tbl tbody tr.cur{--row-tint:var(--sel)}
+.tbl tbody tr.fail{--row-tint:var(--danger-bg)}
+.tbl tbody tr:focus-visible{outline:none;border-radius:0}
+.tbl tbody tr:focus-visible:not([data-quiet-focus]) td{box-shadow:inset 0 2px 0 var(--focus),inset 0 -2px 0 var(--focus)}
+.tbl tbody tr:focus-visible:not([data-quiet-focus]) td:first-child{box-shadow:inset 2px 0 0 var(--focus),inset 0 2px 0 var(--focus),inset 0 -2px 0 var(--focus)}
+.tbl tbody tr:focus-visible:not([data-quiet-focus]) td:last-child{box-shadow:inset -2px 0 0 var(--focus),inset 0 2px 0 var(--focus),inset 0 -2px 0 var(--focus)}
+.tbl tbody tr.dim td > *:not(.act){opacity:.55}
+.tbl td.act{width:48px;text-align:right;padding-right:var(--s2)}
+.tbl th.act{width:48px}
+.tbl .select-cell{width:36px;padding-right:0}
+@media (max-width:720px){
+  .tbl .colrs{display:none}
+  .tbl th:has(.colrs){padding-inline-end:var(--s3)}
+}
+/* The per-subscription tab strip carries names, not two-character labels: let it
+   wrap on a phone instead of hiding the last tab behind a scroll. */
+@media (max-width:720px){[data-tab-group="runs-sub"]{flex-wrap:wrap}[data-tab-group="runs-sub"] button{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.tbl th.c48{width:48px}.tbl th.c70{width:70px}.tbl th.c80{width:80px}.tbl th.c90{width:90px}
+.tbl th.c100{width:100px}.tbl th.c110{width:110px}.tbl th.c120{width:120px}.tbl th.c130{width:130px}
+.tbl th.c140{width:140px}.tbl th.c150{width:150px}.tbl th.c160{width:160px}.tbl th.c170{width:170px}.tbl th.c180{width:180px}.tbl th.c190{width:190px}.tbl th.c200{width:200px}.tbl th.c220{width:220px}
+.nm{display:flex;flex-direction:column;min-width:0}
+/* Names wrap instead of truncating: a share or file name is what the row is
+   about, and "…" throws away the part that tells two of them apart. */
+.nm b{font-weight:600;overflow-wrap:anywhere}
+.nm .sub2{font-size:13px;color:var(--tx3);overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cellt{font-size:13px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A run's result is a sentence, not a label: wrap it instead of hiding its tail. */
+.cellt.cellwrap{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.cellt .muted{font-size:13px}
+.pager{display:flex;align-items:center;gap:var(--s2);justify-content:space-between;margin-top:var(--s3);font-size:13px;color:var(--tx3)}
+.pager .pg{display:flex;gap:4px;align-items:center}
+.actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+/* A WebDAV password revealed in place: one line, wrapping only when the phone
+   forces it, and never as a wide table cell. */
+/* A WebDAV card has one extra action. Keep the identity block full width, then
+   let the actions stack under it; as a side column the three buttons squeezed
+   the name to nothing. */
+.mc.dav-card{display:block}
+.mc.dav-card > .row{margin-top:var(--s2)}
+.dav-modal-secret{margin:var(--s3) 0;padding:var(--s2);border:1px solid var(--line2);border-radius:var(--r);background:var(--field);word-break:break-all;user-select:all}
+.inline-form{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* ---- overview ---- */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
+.stat{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s4);border:1px solid var(--line);border-radius:var(--r2);background:var(--pane);color:var(--tx);box-shadow:var(--shadow-sm);transition:border-color var(--dur-2),background var(--dur-2),transform var(--dur-2) var(--ease-out),box-shadow var(--dur-2);min-width:0}
+.stat:hover{border-color:var(--line2);background:var(--pane);transform:translateY(-1px);box-shadow:var(--shadow);text-decoration:none}
+.stat .t{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--tx2)}
+.stat .t .i{color:var(--tx3)}
+.stat .n{font-size:20px;line-height:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.stat .d{font-size:13px;color:var(--tx3);line-height:18px;word-break:keep-all;overflow-wrap:anywhere}
+.stat .d .w{color:var(--amber)}
+/* 概览：表格占满整行，健康与快捷操作挪到下面两栏；并排会把 4 列挤成横滚条。 */
+.ovrail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s4);margin-top:var(--s6)}
+.list{border:1px solid var(--line);border-radius:var(--r2);background:var(--pane)}
+.li{display:flex;align-items:center;gap:var(--s3);min-height:44px;padding:var(--s2) var(--s3);border-top:1px solid var(--line);font-size:13px;color:var(--tx2);min-width:0}
+.li:first-child{border-top:0}
+.li b{color:var(--tx);font-weight:400;font-size:14px}
+a.li:hover{background:var(--hover);text-decoration:none}
+.li .r{margin-left:auto;color:var(--tx3);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ---- overlays ---- */
+.scrim{position:fixed;inset:0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity var(--dur-2) var(--ease);z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:560px;max-width:100vw;background:var(--pane);box-shadow:var(--shadow);transform:translateX(102%);transition:transform var(--dur-3) var(--ease-out);z-index:41;display:flex;flex-direction:column}
+.drawer:not(.on){box-shadow:none;visibility:hidden;transition:transform var(--dur-3) var(--ease-out),visibility 0s var(--dur-3)}
+.drawer.on{transform:none}
+.drawer.dragging{transition:none}
+.sheet-handle{display:none}
+.drawer .bar{padding:0 var(--s4) 0 var(--s6)}
+.dbody{flex:1;min-height:0;padding:var(--s6);overscroll-behavior:contain;overflow-x:hidden;overflow-wrap:anywhere}
+.dfoot{flex:none;display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s6);border-top:1px solid var(--line)}
+.dfoot .help{flex:1}
+.dsec{margin-top:var(--s6)} .dsec:first-child{margin-top:0}
+.dsec > h3{margin:0 0 var(--s2);font-size:13px;font-weight:600;color:var(--tx2)}
+.danger-zone{border:1px solid color-mix(in srgb,var(--danger) 30%,transparent);border-radius:var(--r2)}
+.dz{display:flex;align-items:center;gap:var(--s3);padding:var(--s3);border-top:1px solid color-mix(in srgb,var(--danger) 18%,transparent)}
+.dz:first-child{border-top:0}
+.dz .t{flex:1;min-width:0;font-size:13px;color:var(--tx3)} .dz .t b{display:block;color:var(--tx);font-size:14px;font-weight:600}
+/* Native <dialog id="modal">: showModal() gives the focus trap, Esc and
+   backdrop clicks; the UA hides closed dialogs, so no display rule here. */
+dialog.modal{position:fixed;left:50%;top:22vh;margin:0;max-width:calc(100vw - 32px);max-height:calc(100dvh - 48px);overflow:auto;opacity:0;transform:translate(-50%,8px)}
+dialog.modal[open]{position:fixed;left:50%;top:22vh;margin:0;transform:translate(-50%,0);width:440px;max-width:calc(100vw - 32px);background:var(--elev);color:var(--tx);border:1px solid var(--line2);border-radius:var(--r3);box-shadow:var(--shadow);padding:var(--s6);z-index:51;opacity:1;transition:opacity var(--dur-2) var(--ease-out),transform var(--dur-2) var(--ease-out),overlay var(--dur-3) allow-discrete,display var(--dur-3) allow-discrete}
+dialog.modal::backdrop{background:var(--scrim);opacity:0}
+dialog.modal[open]::backdrop{opacity:1;transition:opacity var(--dur-2) var(--ease),overlay var(--dur-3) allow-discrete,display var(--dur-3) allow-discrete}
+dialog.modal.kbdp,.modal.kbdp{width:560px}
+.modal h3{margin:0 0 var(--s2);font-size:16px;line-height:24px;font-weight:600}
+.modal p{margin:0 0 var(--s3);color:var(--tx2);font-size:14px;line-height:22px}
+.modal p b{color:var(--tx);font-weight:600}
+.modal ul{margin:0 0 var(--s3);padding-left:18px;color:var(--tx2);font-size:13px;line-height:20px}
+.modal .acts{display:flex;justify-content:flex-end;gap:var(--s2);margin-top:var(--s4)}
+.modal .tc{font-size:13px;color:var(--tx3);margin-bottom:6px} .modal .tc code{font-family:var(--mono);color:var(--tx);background:var(--sel);padding:0 4px;border-radius:4px}
+.menu{position:fixed;min-width:180px;background:var(--elev);border-radius:var(--r2);box-shadow:var(--shadow);padding:var(--s1);z-index:45;display:none;opacity:0;transform:scale(.96) translateY(-4px);transform-origin:top left}
+.menu.on{display:block;opacity:1;transform:none;transition:opacity var(--dur-2) var(--ease-out),transform var(--dur-2) var(--ease-out),display var(--dur-3) allow-discrete,overlay var(--dur-3) allow-discrete}
+@starting-style{
+  dialog.modal[open]{opacity:0;transform:translate(-50%,8px)}
+  dialog.modal[open]::backdrop{opacity:0}
+  .menu.on{opacity:0;transform:scale(.96) translateY(-4px)}
+}
+.menu .mi{display:flex;align-items:center;gap:var(--s2);width:100%;height:32px;padding:0 var(--s2);border-radius:var(--r);font-size:13px;color:var(--tx);text-decoration:none;transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
+.menu .mi:hover,.menu .mi:focus,.menu .mi.kb{background:var(--hover);text-decoration:none}
+.menu .mi .i{color:var(--tx3)}
+.menu .mi.dz2{color:var(--danger)} .menu .mi.dz2 .i{color:var(--danger)}
+.menu .mi:disabled{opacity:.4;cursor:not-allowed}
+.menu form{display:contents}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.menu .mi-h{font-size:12px;font-weight:600;color:var(--tx3);padding:6px var(--s2) 2px;letter-spacing:.02em}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);background:var(--elev);color:var(--tx);box-shadow:var(--shadow);border-radius:var(--r2);padding:10px var(--s4);font-size:13px;display:flex;gap:var(--s3);align-items:center;opacity:0;pointer-events:none;transition:opacity var(--dur-2) var(--ease-out),transform var(--dur-2) var(--ease-out);z-index:60}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast .i{color:var(--ok)} .toast.err .i{color:var(--danger)}
+.kbdp{width:560px}
+.kbdp .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px var(--s6)}
+.kbdp .row{display:flex;justify-content:space-between;align-items:center;height:28px;font-size:13px;color:var(--tx2)}
+.kbdp h4{grid-column:1/-1;margin:var(--s3) 0 0;font-size:13px;color:var(--tx3);font-weight:400}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:56px var(--s6);gap:var(--s2);color:var(--tx3);font-size:13px}
+.empty .ic{width:40px;height:40px;border-radius:var(--r2);background:var(--sel);display:grid;place-items:center;color:var(--tx2);margin-bottom:var(--s2)}
+.empty b{color:var(--tx);font-size:14px;font-weight:600}
+.empty p{margin:0}
+.secret{display:flex;align-items:center;gap:var(--s2);padding:var(--s3);border:1px dashed color-mix(in srgb,var(--amber) 50%,transparent);border-radius:var(--r2);background:var(--amber-bg);font:400 13px/18px var(--mono);word-break:break-all}
+.pre-token{display:block;padding:var(--s3);border-radius:var(--r2);background:var(--bg);border:1px solid var(--line2);font:400 13px/18px var(--mono);word-break:break-all}
+
+/* native <dialog> used for the file operations */
+.dialog{width:520px;max-width:calc(100vw - 32px);border:0;border-radius:12px;background:var(--elev);color:var(--tx);box-shadow:var(--shadow);padding:0}
+.dialog::backdrop{background:var(--scrim)}
+.dialog-head{display:flex;align-items:center;gap:var(--s2);padding:var(--s4) var(--s4) var(--s3)}
+.dialog-head h2{margin:0;font-size:16px;font-weight:600;flex:1}
+.dialog .op{display:flex;flex-direction:column;gap:var(--s3);padding:0 var(--s4) var(--s4)}
+.drop-zone{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;padding:var(--s6);border:1px dashed var(--line2);border-radius:var(--r2);background:var(--field);color:var(--tx3);font-size:13px;cursor:pointer}
+.drop-zone.is-dragging{border-color:var(--accent);background:var(--accent-bg)}
+.selection-status{font-size:13px;color:var(--tx3);margin-left:auto}
+.confirm-input{min-width:150px}
+.checkbox-hit{display:flex;align-items:center;justify-content:center;width:28px;height:28px;cursor:pointer}
+.checkbox-hit input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.mcards .select-cell{width:28px;flex:none}
+.share-list{display:flex;flex-direction:column;max-height:320px;overflow:auto;border-top:1px solid var(--line)}
+.share-item{display:flex;flex-direction:column;gap:2px;padding:10px var(--s4);border-bottom:1px solid var(--line);width:100%;text-align:left}
+.share-item:hover{background:var(--hover)}
+.share-item:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---- 动效 --------------------------------------------------------------
+   页面进来、切 tab、筛选都在原地发生，没有动效时感觉像「点了没反应，然后突然
+   换了」。这里只动 opacity 与 transform（不碰布局，不会抖），并且把系统级的
+   「减少动效」当作硬开关：prefers-reduced-motion 下全部关掉。 */
+@keyframes pageIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@keyframes rowIn{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
+@keyframes skelShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes rowsIn{from{opacity:.4;transform:translateY(2px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes vtIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes vtOut{to{opacity:0}}
+.page{animation:pageIn .18s cubic-bezier(.2,.7,.3,1) both}
+.page.is-leaving{animation:none;opacity:0;transform:translateY(-4px);transition:opacity .12s var(--ease),transform .12s var(--ease)}
+.main > .bar.is-loading > .btn,.main > .bar.is-loading > form,.main > .bar.is-loading > .bar-actions{display:none}
+.async-region{min-height:96px}
+/* The skeleton stands in for real rows, so it keeps their metrics: the same row
+   height, the same hairline, and the toolbar's own bottom margin. Any difference
+   shows up as a jump when the data lands. */
+.async-skeleton{display:flex;flex-direction:column;gap:0;padding:0}
+.async-region:has(.async-data) .async-skeleton{display:none}
+.async-data{animation:rowIn .2s var(--ease) both}
+.skel{display:block;border-radius:6px;background:linear-gradient(90deg,var(--field) 25%,var(--hover) 50%,var(--field) 75%);background-size:200% 100%;animation:skelShimmer 1.2s linear infinite}
+.skel-toolbar{height:32px;width:100%;max-width:360px;margin-bottom:var(--s3)}
+/* Rows sit inside the same bordered card as a real table, with a table row's
+   height, a hairline, and the cells' 12px inset around each bar. */
+.skel-card{border:1px solid var(--line);border-radius:var(--r2);background:var(--pane);overflow:hidden}
+.skel-row{position:relative;height:56px;width:100%;border-radius:0;border-bottom:1px solid var(--line);background:none;animation:none}
+.skel-card > .skel-row:last-child{border-bottom:0}
+.skel-row::after{content:"";position:absolute;inset:16px var(--s3);border-radius:6px;background:linear-gradient(90deg,var(--field) 25%,var(--hover) 50%,var(--field) 75%);background-size:200% 100%;animation:skelShimmer 1.2s linear infinite}
+.seg button,.seg a{transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease),transform var(--dur-1) var(--ease)}
+/* app.js 在换 tab/筛选后把 .just-swapped 重新挂上，行淡入一次。 */
+.just-swapped{animation:rowsIn .16s ease-out both}
+@media (prefers-reduced-motion:no-preference){
+  .btn:active,.ibtn:active,.ni:active{transform:scale(.98)}
+  .stat:active{transform:translateY(0)}
+  .seg button:active,.seg a:active{transform:translateY(1px)}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:var(--dur-3);animation-timing-function:var(--ease-out)}
+  ::view-transition-old(content){animation:vtOut var(--dur-2) var(--ease) both}
+  ::view-transition-new(content){animation:vtIn var(--dur-3) var(--ease-out) both}
+}
+@media (prefers-reduced-motion:reduce){
+  .page,.just-swapped{animation:none}
+  .seg button,.seg a,.btn,.ibtn,.ni,.stat,.scrim,.menu,.menu.on,dialog.modal,dialog.modal[open],dialog.modal::backdrop,dialog.modal[open]::backdrop,.toast,.drawer,.drawer:not(.on){transition:none;animation:none}
+  .is-busy::before,.skel,.skel-row::after{animation:none}
+  .btn:active,.ibtn:active,.ni:active,.stat:active,.stat:hover,.seg button:active,.seg a:active{transform:none}
+  ::view-transition-old(root),::view-transition-new(root),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+
+/* ---- login ---- */
+.login{min-height:100vh;display:grid;place-items:center;padding:var(--s6);background:var(--bg)}
+.login .box{width:360px;max-width:100%;display:flex;flex-direction:column;gap:var(--s4)}
+.login h1{margin:0;font-size:20px;line-height:28px;font-weight:600;display:flex;align-items:center;gap:var(--s2)}
+.login .btn.primary{width:100%;height:40px;font-size:14px}
+.login .foot{display:flex;justify-content:space-between;font-size:13px;color:var(--tx3)}
+.login .pw{position:relative} .login .pw .inp{padding-right:36px}
+.login .pw .ibtn{position:absolute;right:2px;top:2px}
+
+/* ---- pan-scheduler extras ---- */
+.ctx-switch{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:1px solid var(--line2);border-radius:var(--r);background:var(--field);font-size:13px;color:var(--tx2);max-width:220px}
+.ctx-switch:hover{border-color:var(--tx4);color:var(--tx);text-decoration:none}
+.prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden;min-width:80px}
+.prog > i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .3s var(--ease)}
+.prog.amber > i{background:var(--amber)}
+.prog.ok > i{background:var(--ok)}
+.prog.danger > i{background:var(--danger)}
+.crumbs{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:13px;color:var(--tx3);margin-bottom:var(--s3)}.crumbs a{color:var(--tx2)} .crumbs a:hover{color:var(--tx)}
+.crumbs .sep{color:var(--tx4)}
+.quota{display:flex;flex-direction:column;gap:4px;min-width:120px}
+.quota .bar{height:4px;padding:0;border:0;background:var(--line);border-radius:2px;overflow:hidden}
+.quota .bar > i{display:block;height:100%;background:var(--accent)}
+.quota .bar > i.amber{background:var(--amber)} .quota .bar > i.danger{background:var(--danger)}
+.provider-pill{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px;font-size:13px;background:var(--sel);color:var(--tx2)}
+.provider-pill.baidu{background:rgba(48,114,246,.12);color:#6b9bff}
+.provider-pill.quark{background:rgba(0,180,160,.12);color:#2ec4a8}
+[data-theme=light] .provider-pill.baidu{color:#2f74e0}
+[data-theme=light] .provider-pill.quark{color:#0d9b84}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme]) .provider-pill.baidu{color:#2f74e0}
+  :root:not([data-theme]) .provider-pill.quark{color:#0d9b84}
+}
+.cap-off{opacity:.55}
+.filenav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:var(--s4)}
+.filenav .ni{width:auto;flex:none;height:28px;padding:0 var(--s3);border:1px solid var(--line2)}
+.filenav .ni.on{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:var(--accent-bg);color:var(--accent-tx)}
+.filenav .ni.on .i{color:var(--accent-tx)}
+.filenav .ni.is-disabled{border-style:dashed}.caps{display:flex;flex-wrap:wrap;gap:4px}
+.cap{font-size:13px;color:var(--tx2);display:inline-flex;gap:6px;align-items:center;height:24px;padding:0 8px;border-radius:12px;border:1px solid var(--line)}
+.cap.off{color:var(--tx3);border-style:dashed}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}.vcard{border:1px solid var(--line);border-radius:var(--r2);padding:var(--s4);display:flex;flex-direction:column;gap:var(--s3);background:var(--pane)}
+.vh{display:flex;align-items:center;gap:var(--s2)}
+.vh b{font-size:16px;font-weight:600}
+.cards{display:flex;flex-direction:column;gap:var(--s3)}
+
+/* ---- width helpers (CSP: no inline style) ---- */
+.w-0{width:0%}.w-5{width:5%}.w-10{width:10%}.w-15{width:15%}.w-20{width:20%}
+.w-25{width:25%}.w-30{width:30%}.w-35{width:35%}.w-40{width:40%}.w-45{width:45%}
+.w-50{width:50%}.w-55{width:55%}.w-60{width:60%}.w-65{width:65%}.w-70{width:70%}
+.w-75{width:75%}.w-80{width:80%}.w-85{width:85%}.w-90{width:90%}.w-95{width:95%}
+.w-100{width:100%}
+
+/* ---- spacing helpers ---- */
+.mt-1{margin-top:var(--s1)}.mt-2{margin-top:var(--s2)}.mt-3{margin-top:var(--s3)}
+.mt-4{margin-top:var(--s4)}.mt-6{margin-top:var(--s6)}
+.mb-0{margin-bottom:0}.mb-3{margin-bottom:var(--s3)}.mb-4{margin-bottom:var(--s4)}
+.row{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.stack{display:flex;flex-direction:column;gap:var(--s3)}
+
+/* ---- mobile ---- */
+.mnav{display:none}
+.mcards{display:none}
+.ditems{border:1px solid var(--line);border-radius:var(--r2);padding:0 var(--s3);min-width:0}
+.ditem{padding:10px 0;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.ditem:first-child{border-top:0}
+.ditem .mono{overflow-wrap:anywhere}
+/* An error/path can be a full remote path with no spaces; keep it inside the sheet instead of giving the drawer a sideways scroll. */
+.ditem .st.danger,.kv .st.danger,.mcards .mc .b > div.st.danger{white-space:normal;overflow-wrap:anywhere;align-items:flex-start;max-width:100%}
+.ditem .st.danger>.dot,.kv .st.danger>.dot,.mcards .mc .b > div.st.danger>.dot{margin-top:7px}
+@media (max-width:1100px){
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vgrid,.grid3{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .main{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+  .bar{padding:0 var(--s4)}
+  /* 手机顶栏保持 52px 单行：标题与计数在左，账号切换与操作靠右；
+     左右边缘与 .page 的 16px 内边距对齐，长标题只在自身范围省略。
+     抽屉自己的 .bar 不受影响。 */
+  .main > .bar{height:var(--hh);min-height:var(--hh);flex-wrap:nowrap;gap:var(--s2);padding:0 var(--s4)}
+  .main > .bar h1{flex:1 1 auto;min-width:0;align-items:center;white-space:nowrap;overflow:hidden}
+  .main > .bar h1 .crumbp{display:none}
+  .main > .bar .grow{display:none}
+  .main > .bar [data-ctx-slot]{display:flex;flex:none;min-width:0}
+  .main > .bar > form{display:flex;flex:none}
+  .bar-actions{flex:none;min-width:0;margin-left:0;justify-content:flex-end;flex-wrap:nowrap}
+  /* 分区标题里的长说明换到下一行，别把「内容」挤成两个字一列。 */
+  .sect-h{flex-wrap:wrap}
+  .sect-h h2{white-space:nowrap}
+  .sect-h > .muted{flex:1 1 100%}
+  .page{padding:var(--s4)}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
+  .stat{padding:var(--s3)}
+  .ovrail{grid-template-columns:minmax(0,1fr)}
+  .li > span.ell{display:none}
+  .tw.hide-m{display:none}
+  .mcards{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r2);background:var(--pane);box-shadow:var(--shadow-sm)}
+  .mc{display:flex;gap:var(--s3);padding:var(--s3);border-top:1px solid var(--line);align-items:flex-start;min-width:0;min-height:44px}
+  .mc.click:hover{background:var(--hover)}
+  .mc:first-child{border-top:0}
+  .mc .b{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+  /* Long file / share names must ellipsize inside the card: without this the
+     anchor widens the card and the listing scrolls sideways. */
+  .mc .b > b{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mc .b > b a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mc .meta{min-width:0}
+  .mc .meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--tx3)}
+  .mc.fail{background:var(--danger-bg)}
+  .mc.click{cursor:pointer}
+  .mc.cur{background:var(--sel)}
+  .search{min-width:0;flex:1}
+  .toolbar .search{flex:1 1 100%}
+  .subpick{max-width:100%;flex:1 1 140px}
+  .subpick .sel.sm{width:100%;max-width:100%}
+  /* 手机上分段控件横向可滑，但原生滚动条只有 14px 高、又正好压在卡片上方，
+     看着像一道边框 —— 藏掉；仍然能滑、也能用 Tab 逐个到。 */
+  .seg{max-width:100%;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+  .seg::-webkit-scrollbar{display:none}
+  /* 计数标签很多时换行，别把最后一个筛选藏在右边看不见。 */
+  [data-tab-group="dl-state"],[data-tab-group="relay-state"],[data-tab-group="items"],[data-tab-group="sub-state"],[data-tab-group="sub-detail"],[data-tab-group="audit-result"]{flex-wrap:wrap;overflow:visible}
+  .seg button,.seg a{padding:0 8px}
+  .toolbar .hide-m{display:none}
+  .grid2,.grid3,.form-grid{grid-template-columns:1fr}
+  .drawer{width:100vw;top:auto;height:92dvh;border-radius:var(--r3) var(--r3) 0 0;transform:translateY(102%)}
+  .sheet-handle{display:flex;position:absolute;top:0;left:50%;z-index:2;width:56px;height:44px;margin-left:-28px;padding:6px 0 0;align-items:flex-start;justify-content:center;border:0;background:none;color:inherit;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+  .sheet-handle>span{display:block;width:36px;height:4px;border-radius:999px;background:var(--line2)}
+  .sheet-handle:active,.sheet-handle.dragging{cursor:grabbing}
+  .sheet-handle:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--r2)}
+  .drawer.on{transform:none}
+  .dbody{padding:var(--s4)} .dfoot{padding:var(--s3) var(--s4)}
+  .vgrid{grid-template-columns:1fr}
+  .kv{grid-template-columns:96px minmax(0,1fr)}
+  .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--pane);border-top:1px solid var(--line);z-index:30}
+  /* 四个链接和「更多」按钮必须是同一种竖排：图标在上、文字在下。
+     button 不在 `a` 选择器里，曾单独落成默认的横向排列。 */
+  .mnav a,.mnav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:var(--tx3);background:none;border:0;padding:0;font-family:var(--font);cursor:pointer}
+  .mnav a:hover,.mnav button:hover{text-decoration:none;color:var(--tx2)}
+  .mnav a.on,.mnav button.on{color:var(--tx)}
+  .mnav .i{width:20px;height:20px}
+  /* 更多菜单：底栏上沿起、内部滚动；项多时不压住底栏，也不超出屏幕。 */
+  .menu.navmenu{max-height:calc(100dvh - 56px - env(safe-area-inset-bottom) - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
+  .menu.navmenu::-webkit-scrollbar{display:none}
+  .hide-m,.bar .hide-m{display:none!important}
+  .modal{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+  dialog.modal[open]{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(56px + env(safe-area-inset-bottom) + 12px);max-width:calc(100vw - 32px)}
+  .content,.scroll{scroll-padding-bottom:calc(56px + env(safe-area-inset-bottom) + 12px)}
+  .kbdp .cols{grid-template-columns:1fr}
+  .panel{padding:var(--s3)}
+}
+@media (max-width:360px){
+  .main > .bar{gap:var(--s1)}
+  .main > .bar .ctx-switch{gap:var(--s1);padding:0 var(--s1)}
+  .main > .bar .ctx-switch .i:first-child{display:none}
+  .bar-actions{gap:var(--s1)}
+}
+@media (pointer:coarse){
+  .ibtn{position:relative}
+  .ibtn::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+  .btn,.inp,.sel,.search,.pick-btn,.ctx-switch,.seg button,.seg a,.menu .mi{min-height:44px}
+  .main > .bar .btn{min-width:44px}
+}
+
+/* add-account drawer: QR pane (mode switch sits above both panes) */
+.addmode{margin:var(--s3) var(--s4) 0}
+.qr-inline{display:flex;flex-direction:column;gap:var(--s3);align-items:flex-start}
+.qr-inline .qr-frame{background:#fff;padding:10px;border-radius:var(--r);border:1px solid var(--line2);max-width:100%}
+.qr-inline .qr-frame img{display:block;width:200px;height:200px;max-width:100%}
+.qr-status{margin:0;font-size:13px;color:var(--tx2);min-height:1.2em}
+.qr-status[data-tone="ok"]{color:var(--ok)}
+.qr-status[data-tone="warn"]{color:var(--danger)}
+.qr-status[data-tone="info"]{color:var(--tx)}
+
+/* masked secret (share extract code): the value is the toggle, no box */
+.reveal-code{display:inline-block;max-width:100%;padding:1px 6px;margin-left:-6px;border:0;border-radius:5px;
+  background:none;color:var(--tx3);font:inherit;font-size:12px;letter-spacing:.14em;line-height:1.5;
+  cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background .12s,color .12s}
+.reveal-code:hover{background:var(--field);color:var(--tx)}
+.reveal-code:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.reveal-code[data-state="shown"]{color:var(--tx);letter-spacing:0;font-variant-numeric:tabular-nums}
+
+/* Sortable headers: the <th> carries aria-sort; a real button fills it. */
+th.sortable{cursor:default;user-select:none;white-space:nowrap}
+th.sortable:hover{color:var(--tx)}
+.tbl th:has(>button.sorth){padding:0}
+button.sorth{display:flex;align-items:center;gap:6px;width:100%;height:36px;padding:0 var(--s3);font:inherit;color:inherit;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl th:has(.colrs) button.sorth{padding-inline-end:calc(var(--s3) + 8px)}
+button.sorth::after{content:"";flex:none;width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-bottom:4px solid currentColor;opacity:.35;transition:opacity var(--dur-1),transform var(--dur-1)}
+th[aria-sort="ascending"] button.sorth::after{opacity:1}
+th[aria-sort="descending"] button.sorth::after{opacity:1;transform:rotate(180deg)}
+button.sorth:hover::after{opacity:.7}
+button.sorth:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:4px}
+
+/* section tabs (subscription detail): a top-level switch, not a filter chip */
+.seg.tabs{margin-bottom:var(--s3)}
+.seg.tabs button{padding:0 14px;height:30px;font-size:13px}
+
+/* name cell with a leading file/folder glyph (matches the prototype's list) */
+.nmic{display:flex;align-items:center;gap:10px;min-width:0}
+.nmic .i{flex:none;color:var(--tx3)}
+.nmic .nm{min-width:0}
+/* 目录浏览：面包屑 + 子目录列表（选名 = 选定，进入 = 下钻） */
+.dir-browser{margin-top:var(--s2);border:1px solid var(--line2);border-radius:var(--r2);background:var(--field);padding:var(--s2)}
+.dir-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-bottom:var(--s1);font-size:13px}
+.dir-crumb,.crumb{color:var(--tx2);font-size:13px;padding:0 2px}
+.crumb:hover{color:var(--tx);text-decoration:underline}
+.dir-browser .dir-list{position:static;max-height:220px;box-shadow:none;background:none;padding:0}
+.dir-row{display:flex;align-items:center;gap:var(--s2);height:32px;border-radius:4px}
+.dir-row:hover{background:var(--hover)}
+.dir-name{flex:1;min-width:0;text-align:left;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dir-enter{flex:none;padding:0 var(--s2)}
+.dir-browser .dir-search{height:28px;font-size:13px;margin-bottom:var(--s1);width:100%}
+/* 固定列：横向滚动时名称列（以及勾选列）不跟着滑走。
+   It needs an opaque surface, but <tr> already paints the translucent row tint
+   behind it: repeat the same tint ONCE over --pane instead of semi-transparent
+   background-color on both, or the pinned cell doubles the fill. */
+.tbl .stick{position:sticky;z-index:2;background-color:var(--pane);background-image:linear-gradient(var(--row-tint,transparent),var(--row-tint,transparent))}
+.tbl thead th.stick{z-index:3;background:var(--field)}
+
+/* 订阅内容的表在手机上不再被压成 0 宽（`table-layout:fixed` 下固定列一多，
+   名称/目录就会被挤没）：给一个可读的最小宽度，超出部分交给 .tw 横滚。 */
+@media (max-width:720px){.tw .tbl[data-items-table]{min-width:880px}}
+/* 搜索页的表同理：固定宽列一多，手机上会把名称列压成 0 宽 */
+@media (max-width:720px){.tw .tbl[data-search-table]{min-width:760px}}
+
+/* /settings 的「当前页面」：与 /version 比对后由脚本标注，颜色只加强措辞 */
+[data-build-check][data-state=ok]{color:var(--ok)}
+[data-build-check][data-state=stale]{color:var(--amber)}
+
+/* 局部导航：只把内容压暗一点，表示正在取新页面——不闪白、不整页刷新 */
+/* The skeleton and the top progress line say "working"; dimming the whole pane
+   made every navigation look like a stall and washed out the page being left. */
+html[data-loading] .content{opacity:1}
+
+/* 从别处跳进来的点名行（订阅抽屉的「转存路径」带 #hl）：
+   浏览器自己滚到它，这里只播一次短高亮，然后安静下来。
+   :target 只在 hash 指向本行时生效，所以别的行不会误闪。 */
+@keyframes row-hit{0%{background-color:color-mix(in srgb,var(--accent) 26%,transparent)}70%{background-color:color-mix(in srgb,var(--accent) 12%,transparent)}100%{background-color:var(--row-tint,transparent)}}
+/* 局部导航换掉 body 之后 :target 不会重算，所以动画也挂在 app.js 加的类上；
+   :target 那条留着，方便直接打开带 #hl 的链接。 */
+.tbl tbody tr#hl:target,.tbl tbody tr.hit-flash{animation:row-hit 2.2s var(--ease) 1;scroll-margin-top:calc(var(--hh) + var(--s6))}
+/* 名称列是固定列，行底色的闪烁到不了它，所以它自己再播一遍，落回自己的底色。 */
+@keyframes row-hit-stick{0%{background-color:color-mix(in srgb,var(--accent) 26%,var(--pane))}70%{background-color:color-mix(in srgb,var(--accent) 12%,var(--pane))}100%{background-color:var(--pane)}}
+.tbl tbody tr#hl:target .stick,.tbl tbody tr.hit-flash .stick{animation:row-hit-stick 2.2s var(--ease) 1}
+/* 手机上点名的那一行是卡片（桌面 tr 被 hide-m 藏起），同一段高亮也挂在卡片上。 */
+.mc.hit-flash{animation:row-hit 2.2s var(--ease) 1;scroll-margin-top:calc(var(--hh) + var(--s6))}
+@media (prefers-reduced-motion:reduce){.tbl tbody tr#hl:target,.tbl tbody tr.hit-flash,.mc.hit-flash{animation:none;outline:2px solid var(--accent);outline-offset:-2px}.tbl tbody tr#hl:target .stick,.tbl tbody tr.hit-flash .stick{animation:none}.page,.async-data,.skel,.skel-row::after{animation:none}.page.is-leaving{transition:none}}
+
+/* 管理页：恢复码与长标识在手机上要能换行，不能撑破卡片。 */
+.recovery-codes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-top:var(--s2)}
+.recovery-codes code{padding:4px 6px;border:1px solid var(--line2);border-radius:var(--r);background:var(--bg);font:400 13px/18px var(--mono);word-break:break-all}
+.break{word-break:break-all}
+.chk-list{display:flex;flex-direction:column;gap:2px}
+
+/* 账号勾选框只在「指定账号」下有意义；「不限制」时它只是噪音。
+   作用域限定在带 accounts_mode 的那一块，别误伤工具清单。 */
+.fld:has(input[name="accounts_mode"]):not(:has(input[name="accounts_mode"][value="list"]:checked)) .chk-list{display:none}
+.grant-tool:not(:has(input[value="list"]:checked)) .grant-tool-list,
+.grant-tool:not(:has(input[value="json"]:checked)) .grant-tool-json,
+.grant-window:not(:has(input[value="set"]:checked)) .grant-window-fields{display:none}
+.grant-window-fields{display:grid;gap:var(--s3);padding:var(--s3);border:1px solid var(--line2);border-radius:var(--r)}
+.grant-window-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
+.grant-tool details > summary,.grant-window details > summary{cursor:pointer;padding-block:var(--s2);color:var(--tx2)}
+@media(max-width:440px){.grant-window-times{grid-template-columns:minmax(0,1fr)}}
+
+.wake-card>summary{padding:var(--s3);cursor:pointer}
+.wake-card>form{padding:var(--s3);border-top:1px solid var(--line)}
+
+.wake-page{display:grid;gap:var(--s6);min-width:0}
+.wake-page>section{min-width:0}
+.wake-page>.lede{margin:0}
+.wake-card>summary{display:flex;align-items:center;gap:var(--s3);list-style:none;min-height:56px}
+.wake-card>summary::-webkit-details-marker{display:none}
+.wake-card>summary::before{content:"";width:6px;height:6px;flex:none;border:solid var(--tx3);border-width:0 1px 1px 0;transform:rotate(-45deg)}
+.wake-card[open]>summary::before{transform:rotate(45deg)}
+.wake-summary{flex:1;min-width:0;display:grid;gap:var(--s1)}
+.wake-title{display:flex;align-items:baseline;gap:var(--s2);min-width:0}
+.wake-title>b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wake-title>.muted{font-size:12px;flex:none}
+.wake-description{font-size:13px;color:var(--tx3);overflow-wrap:anywhere}
+.wake-card>summary>.st{flex:none}
+.wake-card>.wake-form{padding:var(--s4);gap:var(--s4)}
+.wake-fields{margin:0;padding:var(--s3);border:1px solid var(--line);border-radius:var(--r);min-width:0;display:grid;gap:var(--s3)}
+.wake-fields>legend{padding:0 var(--s1);color:var(--tx2);font-size:13px}
+.wake-fields [name="minItems"]{max-width:160px}
+/* 任务与它的目标：任务是一条可折叠的表单卡，目标始终可见并往右缩一段，
+   左边一条竖线把父子连起来 —— 收起表单也不会看不见目标。 */
+.wake-task-group{display:grid;gap:0}
+.wake-children{display:grid;gap:var(--s2);margin-left:var(--s4);padding:var(--s3) 0 0 var(--s4);border-left:1px solid var(--line)}
+.wake-children>h3{margin:0;font-size:13px;color:var(--tx2);font-weight:400}
+.wake-sub{border:1px solid var(--line);border-radius:var(--r)}
+.wake-sub>summary{padding:var(--s3);display:flex;align-items:center;gap:var(--s3);list-style:none;min-height:44px;cursor:pointer}
+.wake-sub>summary::-webkit-details-marker{display:none}
+.wake-sub>summary::before{content:"";width:6px;height:6px;flex:none;border:solid var(--tx3);border-width:0 1px 1px 0;transform:rotate(-45deg)}
+.wake-sub[open]>summary::before{transform:rotate(45deg)}
+.wake-sub>summary>.st{flex:none}
+.wake-sub>.wake-form{padding:var(--s3);border-top:1px solid var(--line)}
+.wake-task>summary .wake-title b{font-weight:600}
+section[aria-label="未挂任务的目标"]>h2{font-size:14px;font-weight:400;color:var(--tx2);margin:0 0 var(--s2)}
+.wake-advanced>summary{cursor:pointer;color:var(--tx2);padding-block:var(--s2);min-height:36px}
+.wake-advanced>.stack{margin-top:var(--s2)}
+.wake-save{display:flex;justify-content:flex-end}
+.wake-history>h2{font-size:16px;font-weight:600;margin:0 0 var(--s3)}
+.wake-history>h2>.muted{font-size:12px;font-weight:400;margin-left:var(--s2)}
+.wake-target{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wake-deliveries{min-width:650px}
+@media(max-width:720px){
+ .wake-card>summary{gap:var(--s2)}
+ .wake-title{align-items:flex-start;flex-direction:column;gap:2px}
+ .wake-title>b{max-width:100%}
+ .wake-card>.wake-form{padding:var(--s3)}
+ .wake-deliveries .btn{min-height:44px}
+}
+
+/* ---- 2026-12-25 mobile touch, layout and press motion ---- */
+@media (max-width:720px){
+  .inp,.inp.sm,.sel,.sel.sm,.pick-btn,.pick.sm .pick-btn,.search input,textarea.inp,.dir-browser .dir-search{font-size:16px}
+  .toolbar:has(> .subpick) > .grow{display:none}
+  .toolbar:has(> .subpick) > .subpick{flex:0 1 220px;width:220px}
+  .toolbar:has(> .subpick) > [data-count-label]{margin-left:auto;flex:none}
+  .subpick .pick{flex:1 1 auto;min-width:0}
+  a.mc{color:var(--tx);text-decoration:none}
+  a.mc:hover{text-decoration:none}
+  .mnav a,.mnav button{transition:color var(--dur-1) var(--ease),background-color var(--dur-1) var(--ease)}
+  .mnav a:active,.mnav button:active{background:var(--hover)}
+  .mnav a.on .i,.mnav button.on .i{color:var(--accent-tx)}
+  .mc.click{transition:background-color var(--dur-1) var(--ease),transform var(--dur-1) var(--ease)}
+  .mc.click:active{background:var(--sel)}
+  .wake-task-group{border:1px solid var(--line);border-radius:var(--r2);background:var(--pane);box-shadow:var(--shadow-sm)}
+  .wake-task-group>.wake-task{border:0;border-radius:0;background:transparent;box-shadow:none}
+  .wake-task-group>.wake-children{margin:0;padding:0 var(--s3) var(--s2);border-left:0;border-top:1px solid var(--line);gap:0}
+  .wake-children>h3{padding:var(--s2) 0 var(--s1);font-size:13px;color:var(--tx3)}
+  .wake-children .wake-sub{border:0;border-radius:0;background:transparent;box-shadow:none}
+  .wake-children .wake-sub + .wake-sub{border-top:1px solid var(--line)}
+  .wake-children .wake-sub>summary{padding:var(--s2) 0}
+  .wake-children .wake-sub>.wake-form{padding:var(--s2) 0 var(--s3)}
+  .wake-new{border-style:dashed;background:transparent;box-shadow:none}
+  .wake-new[open]{border-style:solid;background:var(--pane);box-shadow:var(--shadow-sm)}
+  .kv .row{gap:var(--s1)}
+}
+@media (max-width:360px){
+  .li.card{flex-wrap:wrap;row-gap:var(--s2)}
+  .li.card>.grow{flex:1 1 100%}
+}
+@media (pointer:coarse){
+  .checkbox-hit,.filenav .ni,.crumbs a{position:relative}
+  .checkbox-hit::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+  .reveal-code{display:inline-flex;align-items:flex-start;min-height:44px;padding-top:1px;padding-bottom:0;margin-bottom:-24px;line-height:18px}
+  .filenav .ni::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+  .crumbs a::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:44px;transform:translateY(-50%)}
+  .pick-panel .mi{min-height:44px}
+  .seg button,.seg a{min-width:44px}
+  .chk,.checkbox{min-height:44px;align-items:center;padding:10px var(--s2)}
+  .chk input,.checkbox input{margin:0}
+  .wake-advanced>summary{min-height:44px;padding-block:12px}
+  .dir-row{height:auto;min-height:44px}
+  .dir-name,.dir-enter,.crumb{min-height:44px;display:inline-flex;align-items:center}
+  .crumb,.dir-enter{padding:0 var(--s2)}
+  .dir-enter{min-width:44px;justify-content:center}
+}
+@media (prefers-reduced-motion:no-preference){
+  .mc.click:active{transform:scale(.995)}
+  .mnav .i{transition:transform var(--dur-1) var(--ease)}
+  .mnav a:active .i,.mnav button:active .i{transform:scale(.92)}
+}
+@media (prefers-reduced-motion:reduce){
+  .mc.click,.mnav a,.mnav button,.mnav .i{transition:none;animation:none}
+  .mc.click:active,.mnav a:active .i,.mnav button:active .i{transform:none}
+}

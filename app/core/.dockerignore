@@ -1,0 +1,6 @@
+# The core's context holds package.json, the lock file and entrypoint.sh; the
+# code itself is mounted, so nothing else is needed.
+node_modules
+test
+.git
+*.log

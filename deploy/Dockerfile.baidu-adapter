@@ -1,0 +1,16 @@
+FROM python:3.10-slim
+
+# No third-party Baidu client: every Netdisk call is plain HTTP against
+# pan.baidu.com / d.pcs.baidu.com with the account's cookies.
+RUN pip install --no-cache-dir requests==2.32.3
+
+# The adapter's own code arrives as a read-only bind mount of
+# app/adapters/baidu/adapter_baidu; only its one dependency is baked in.
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    TZ=Asia/Shanghai
+
+USER 1002:10
+EXPOSE 8099
+CMD ["python", "-m", "adapter_baidu.server", "--host", "0.0.0.0", "--port", "8099"]

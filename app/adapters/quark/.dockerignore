@@ -1,0 +1,6 @@
+# Nothing is copied from this context; it exists so the unit has a build
+# context. Keep the suite, caches and mounts out of what docker sends.
+tests
+__pycache__
+*.pyc
+.pytest_cache

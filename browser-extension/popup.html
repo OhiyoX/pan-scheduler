@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>网盘调度器 Cookie 助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <h1>网盘调度器</h1>
+    <p class="sub">从本机已登录的网盘读取 Cookie</p>
+  </header>
+
+  <section class="settings" aria-label="调度器设置">
+    <label class="field">
+      <span>调度器地址</span>
+      <input id="base-url" type="url" inputmode="url" spellcheck="false" placeholder="http://localhost:5277">
+    </label>
+    <label class="field">
+      <span>账号名</span>
+      <input id="account-name" type="text" spellcheck="false" placeholder="main">
+    </label>
+  </section>
+
+  <section class="provider" data-provider="baidu">
+    <div class="provider-head">
+      <h2>百度网盘</h2>
+      <span class="state" data-state>未读取</span>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" data-action="copy" data-provider="baidu">复制 Cookie</button>
+      <button type="button" class="btn btn-quiet" data-action="fill" data-provider="baidu">填入账号页</button>
+    </div>
+  </section>
+
+  <section class="provider" data-provider="quark">
+    <div class="provider-head">
+      <h2>夸克网盘</h2>
+      <span class="state" data-state>未读取</span>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" data-action="copy" data-provider="quark">复制 Cookie</button>
+      <button type="button" class="btn btn-quiet" data-action="fill" data-provider="quark">填入账号页</button>
+    </div>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <p class="note">Cookie 只在本机浏览器与调度器页面之间传递；填入后请确认再提交。</p>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+FROM node:24-slim
+
+WORKDIR /app
+
+# Dependencies only: the source arrives as a read-only bind mount of app/core/src,
+# so a code change is a container restart, not a build. A dependency change edits
+# package.json and rebuilds.
+COPY package.json package-lock.json ./
+# 0644 for the same reason as entrypoint.sh below: the context arrives 0770 from
+# the NAS share's default ACL, and node runs as 1002 — it must be able to read
+# its own package.json, not just root.
+RUN chmod 0644 package.json package-lock.json && npm ci --omit=dev
+
+COPY entrypoint.sh ./entrypoint.sh
+# Normalize CRLF in case the build context came from a Windows checkout.
+# 0755, not +x: the build context arrives with 0770 (the NAS share's default ACL),
+# and `chmod +x` would keep others without read — the non-root process then cannot
+# read the script it is told to run ("Permission denied" on ./entrypoint.sh).
+RUN sed -i 's/\r$//' ./entrypoint.sh && chmod 0755 ./entrypoint.sh
+
+ENV NODE_ENV=production \
+    HOME=/data \
+    TZ=Asia/Shanghai
+
+USER 1002:10
+EXPOSE 5277
+CMD ["./entrypoint.sh"]
