@@ -10,7 +10,7 @@ Self-hosted, single-tenant-friendly, runs on a NAS, VPS or home server. Unoffici
 
 ## Demo
 
-Screenshots are captured from Pan Scheduler v2.13.5 (base `__BASE_COMMIT__`) on a synthetic demo fixture. No real accounts or personal data are shown.
+Screenshots are captured from Pan Scheduler v2.13.5 (base `bac0a50`) on a synthetic demo fixture. No real accounts or personal data are shown.
 
 <p align="center"><img src="docs/media/overview.webp" width="900" alt="Pan Scheduler overview: account, subscription, download and relay stats, recent runs and provider health"></p>
 
